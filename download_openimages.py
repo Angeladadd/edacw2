@@ -21,7 +21,7 @@ from openimages.download import download_dataset
 # Adjust these as needed
 CLASSES = ["Cat", "Dog", "Car"]   # Example classes to download
 DATA_DIR = "OpenImagesSubset"     # Folder where images will be stored
-LIMIT_PER_CLASS = 2000          # Max images per class (adjust to keep under 10GB total)
+LIMIT_PER_CLASS = 200          # Max images per class (adjust to keep under 10GB total)
 
 def main():
     os.makedirs(DATA_DIR, exist_ok=True)
