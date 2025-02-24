@@ -1,0 +1,2 @@
+python obtain_model.py
+python download_openimages.py

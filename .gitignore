@@ -42,4 +42,4 @@ images_list.txt
 outputs
 
 # Model
-resnet50_traced.pt
+*.pt
