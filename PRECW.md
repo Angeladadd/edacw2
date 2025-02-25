@@ -1,50 +1,47 @@
-# Pre-Coursework dataset and analysis selection
+# Dataset and Analysis Selection
 
-Author: Chenge Sun\<chenge.sun.24@ucl.ac.uk>
+Author: Chenge Sun \<chenge.sun.24@ucl.ac.uk\>
 
-## Analysis pipeline
+### Pipeline and Dataset
 
-The analysis pipeline will be a classic image pipeline that contains the following steps sequentially:
+The analysis pipeline will be a classic image-processing pipeline that contains the following sequential steps:
+1. Image classification  
+2. Feature extraction  
+3. Similarity retrieval: the top K similar images will be retrieved from distributed machines
 
-1. Image classification
-2. Feature extraction
-3. Similarity retrieval: topK similar images will be retrieved from distributed machines and the result will be merged using MPI
-
-ResNet152 will be used to do image classification and feature extraction tasks, while cosine similarity will be applied for the similarity retrieval.
-
-### Model access
-
-ResNet152 is easy to obtain by simply running ```model = torchvision.models.resnet152(pretrained=True)``` 
+**ResNet152** will be used for image classification and feature extraction, while **cosine similarity** will be applied for similarity retrieval.
+ResNet152 can be obtained by simply running:
+```model = torchvision.models.resnet152(pretrained=True)``` 
 
 
-## Testing datasets
+The dataset for the capacity test will be [OpenImages](https://storage.googleapis.com/openimages/web/index.html). It contains 9,178,275 images, which is certainly large enough for a 24-hour computation. The approximate execution time is estimated as follows:
 
-Datasets for capaticity test will be [OpenImages](https://storage.googleapis.com/openimages/web/index.html). It contains 9,178,275 images which is surely enough for the 24 hours computation. The detailed estimation of execution time is as follow:
+- **Time Estimation**:  
+  - 3,000 images covering 3 classes were used for a test.  
+  - All 3,000 images passed through the three steps of the pipeline, taking 21 minutes on a single thread.  
+  - To run for over 24 hours, the dataset should include about 3,300,000 images, which is less than the total number of images in the full OpenImages dataset.
 
-3000 images with 3 classes were tested during time estimation. All 3000 images were passed the 3 steps of the whole pipeline and it took 21 mins to finish on a single thread.
-To get the pipeline running over 24 hours, the dataset should have 3,300,000 images which is less than how many OpenImages full dataset has. For disk usage, as 3000 images takes 900MB, we can infer it will take 1100GB for 3,300,000 images, which exceeds the system limitation. The pipeline will use message queue to pass the downloaded images and delete them after being consumed. In this way, the dataset size will be only constrained by the output data. For 3000 images, the output is 27M, we can infer for 3,300,000 images it will be 33GB.
- 
+- **Disk Usage**:  
+  - 3,000 images require 900 MB of storage.  
+  - By inference, 3,300,000 images would require ~1,100 GB, which exceeds the system's limits.  
+  - To address this, a message queue will handle downloaded images, deleting them after consumption. In this way, the dataset size is constrained only by the output data.  
+  - For 3,000 images, the output is 27 MB, so for 3,300,000 images, it would be ~33 GB.
 
-### Data access
+OpenImages can be installed with:```pip install openimages```.
 
-OpenImages dataset is easy to access by ```pip install openimages```.
+### Distributed System Implementation
 
-## Distributed system implementation
+1. **Celery** or **CWL** will be used to manage the workflow.
+2. **Slurm** will be used to submit batch jobs of the pipeline.  
+3. **MPI** will be used to rank the top K similar images from different machines.  
+4. **RabbitMQ** will be used to pass input and output data.
 
-1. Celery or cwl will be used to manage the workflow, which contains:
-    - data downloading and dispatching
-    - pipeline running
-    - result collection
-2. Slurm will be used to submit batch jobs
-3. MPI will be used to rank topK similar images from different machines
-4. RabbitMQ will be used to pass input and output data.
+#### Alternatives and Concerns
 
-### Alternatives and Concerns
+The above solution was chosen to practice the technologies we learned in the lectures. An alternative that might be better in some cases is using **Spark Streaming** and **Kafka**. In that scenario:
 
-The above solution was considered to practice what we have learned from the lectures. An alternative that I think might be better in this case would be using Spark Streaming and Kafka. In this case the implementation will be:
+1. Spark would download the dataset and send it to Kafka.  
+2. Meanwhile, Spark Streaming would consume data from Kafka and run the pipeline, with the top K similarity step handled by a `reduce` operation.
 
-1. Spark to download datasets and sent to Kafka
-2. In the meantime, Spark Streaming consumes data from Kafka and run the pipeline. The topK similarity will be implemented by its reduce operation.
-
-However, this solution doesn't use tech stacks that we learned from lectures. I am wondering if the reason that I want to practice those from the lectures in this coursework is strong enough when doing justification of not choosing Kafka and Spark Streaming in the report.
+However, this alternative does not use the same tech stack that we learned in the lectures. I am still considering whether my desire to practice lecture technologies for this coursework is justification enough to avoid using Kafka and Spark Streaming in the final report.
 
