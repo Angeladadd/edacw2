@@ -2,8 +2,6 @@
 bootcmd:
   - [ dnf, config-manager, --set-enabled, crb ]
   - [ dnf, install, -y, epel-release ]
-  - [ dnf, install, -y, git ]
-  - [ dnf, install, -y, ansible ]
 
 ssh_authorized_keys:
   - ${public_key_openssh}
