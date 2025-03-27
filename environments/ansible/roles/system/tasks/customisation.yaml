@@ -39,3 +39,9 @@
     block: "{{ lookup('template', 'files/hostfile.j2') }}"
     dest: /etc/hosts
     insertafter: "EOF"
+
+- name: Ssh config
+  ansible.builtin.copy:
+    src: ./files/ssh_config
+    dest: /home/almalinux/.ssh/config
+    mode: '0644'

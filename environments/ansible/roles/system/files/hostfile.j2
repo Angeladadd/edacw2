@@ -1,6 +1,6 @@
 {% for node in groups["workers"] %}
-{{node}} workernode{{ lookup('ansible.utils.index_of', groups["workers"], 'eq', node) + 1 }}
+{{ hostvars[node].ansible_host }} workernode{{ lookup('ansible.utils.index_of', groups["workers"], 'eq', node) + 1 }}
 {% endfor %}
-{% for node in groups["hostnode"] %}
-{{node}} hostnode
+{% for node in groups["hosts"] %}
+{{ hostvars[node].ansible_host }} hostnode
 {% endfor %}

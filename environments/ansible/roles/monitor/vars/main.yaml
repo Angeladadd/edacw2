@@ -1,0 +1,6 @@
+---
+grafana_user: "admin"
+grafana_password: "admin"
+textfile_collector_dir: "/var/lib/node_exporter/textfile_collector"
+grafana_url: "https://{{ grafana_hostname }}.comp0235.condenser.arc.ucl.ac.uk"
+prometheus_url: "http://{{ prometheus_hostname }}.comp0235.condenser.arc.ucl.ac.uk"

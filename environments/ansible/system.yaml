@@ -1,0 +1,33 @@
+---
+- name: Share common keys
+  hosts: hostnode
+  tasks:
+    - name: Share common keys
+      include_role:
+        name: system
+        tasks_from: commonkeys.yaml
+
+- name: Set up ssh connection
+  hosts: workers
+  tasks:
+    - name: Share common keys
+      include_role:
+        name: system
+        tasks_from: sharecommonkeys.yaml
+
+- name: Setup system environment
+  hosts: all
+  become: yes
+  become_user: root
+  roles:
+    - system
+
+- name: Mount second disk
+  hosts: workers
+  become: yes
+  become_user: root
+  tasks:
+    - name: Mount second disk
+      include_role:
+        name: system
+        tasks_from: second_disk.yaml

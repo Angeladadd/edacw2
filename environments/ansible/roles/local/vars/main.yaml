@@ -1,3 +1,0 @@
----
-kubeconfig_token: "{{ lookup('env', 'KUBECONFIG_TOKEN') }}"
-kubeconfig_namespace: "{{ lookup('env', 'KUBECONFIG_NAMESPACE') }}"

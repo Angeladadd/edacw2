@@ -1,0 +1,9 @@
+- name: Create prometheus datasource
+  community.grafana.grafana_datasource:
+    url: "{{ grafana_url }}"
+    name: prometheus
+    ds_type: prometheus
+    ds_url: "{{ prometheus_url }}"
+    access: proxy
+    tls_skip_verify: true
+    uid: prometheus-hostnode

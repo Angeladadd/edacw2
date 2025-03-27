@@ -26,6 +26,10 @@ echo "Using hostnode IP: $HOSTNODE"
 # Create .ssh directory on host node
 ssh almalinux@$HOSTNODE "mkdir -p /home/almalinux/.ssh && chmod 700 /home/almalinux/.ssh"
 
+# Configure SSH to accept new host keys
+echo "Host *
+        StrictHostKeyChecking accept-new" | ssh almalinux@$HOSTNODE "cat > /home/almalinux/.ssh/config && chmod 600 /home/almalinux/.ssh/config && chown almalinux:almalinux /home/almalinux/.ssh/config"
+
 # Copy private key
 scp ~/.ssh/edacw2 almalinux@$HOSTNODE:/home/almalinux/.ssh/id_ed25519
 ssh almalinux@$HOSTNODE "chmod 600 /home/almalinux/.ssh/id_ed25519 && chown almalinux:almalinux /home/almalinux/.ssh/id_ed25519"
