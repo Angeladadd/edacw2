@@ -20,3 +20,19 @@
     ```
 
     An alternative choice is to create a new SSH key on the host machine and copy it to Rancher and Github manually.
+
+### Login to the host machine for creating the cluster and pipeline
+
+1. Get the ip of host machine
+    ```
+    terraform output
+    ```
+2. SSH to the host machine
+    ```
+    ssh <host_vm_ip>
+    ```
+3. Clone the coursework Git repo
+    ```
+    git clone git@github.com:Angeladadd/edacw2.git
+    cd edacw2
+    ```
