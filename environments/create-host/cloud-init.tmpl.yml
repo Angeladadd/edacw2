@@ -6,4 +6,5 @@ bootcmd:
 
 ssh_authorized_keys:
   - ${public_key_openssh}
+  - ${dev_key_openssh}
   - ${lecturer_key_openssh}

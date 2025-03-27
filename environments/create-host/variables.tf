@@ -23,6 +23,11 @@ variable keyname {
   default = "ucabc46-edacw2"
 }
 
+variable devkeyname {
+  type = string
+  default = "ucabc46"
+}
+
 variable lecturerkeypath {
   type = string
   default = "lecturer_key.pub"
