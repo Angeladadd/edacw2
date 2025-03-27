@@ -1,0 +1,17 @@
+- name: Install Kubectl, Krew, Helm
+  shell: "/home/linuxbrew/.linuxbrew/bin/brew install kubectl krew helm k9s minio-mc"
+
+- name: Create .kube directory
+  ansible.builtin.file:
+    path: /home/almalinux/.kube
+    state: directory
+    mode: '0755'
+
+- name: Create Kube Config
+  ansible.builtin.copy:
+    content: "{{ lookup('template', 'files/kubeconfig.j2') }}"
+    dest: /home/almalinux/.kube/config
+    mode: '0644'
+
+- name: Start Kubernetes
+  shell: "kubectl get vmis"

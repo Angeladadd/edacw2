@@ -33,6 +33,7 @@
 
 .vscode/
 .terraform/
-.terraform.lock.hcl
+.terraform.*
 terraform.tfstate
 terraform.tfstate.backup
+**/ansible/.generated/

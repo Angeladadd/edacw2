@@ -1,0 +1,17 @@
+- name: Get private keys
+  ansible.builtin.fetch:
+    src: /home/almalinux/.ssh/id_ed25519
+    dest: ./.generated/temp_id_ed25519/
+    flat: true
+
+- name: Get public keys
+  ansible.builtin.fetch:
+    src: /home/almalinux/.ssh/id_ed25519.pub
+    dest: ./.generated/temp_id_ed25519/
+    flat: true
+
+- name: Ssh config
+  ansible.builtin.copy:
+    src: ./files/ssh_config
+    dest: /home/almalinux/.ssh/config
+    mode: '0644'

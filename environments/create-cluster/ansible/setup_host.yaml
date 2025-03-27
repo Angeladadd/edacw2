@@ -1,7 +1,15 @@
 ---
 - name: Setup host
   hosts: localhost
+  roles:
+    - local
+
+- name: Install Terraform
+  hosts: localhost
   become: yes
   become_user: root
-  roles:
-    - host
+  tasks:
+  - name: Install Terraform
+    include_role:
+      name: local
+      tasks_from: terraform.yaml

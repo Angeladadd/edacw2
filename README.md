@@ -31,8 +31,23 @@
     ```
     ssh <host_vm_ip>
     ```
-3. Clone the coursework Git repo
+3. Clone the coursework Git repo and enter the cluster environment folder
     ```
     git clone git@github.com:Angeladadd/edacw2.git
-    cd edacw2
+    cd edacw2/environments/create-cluster
+    ```
+4. Setup host machine environment
+    - Download cluster token from Rancher and copy the token
+    - Run the following commands
+
+    ```sh
+    export KUBECONFIG_TOKEN=<the token you copied>
+    export KUBECONFIG_NAMESPALCE=<your namespace>
+    ansible-playbook -i local-inventory.ini ansible/setup_host.yaml
+    ``` 
+
+5. Provision cluster
+    ```
+    terraform init
+    terraform apply
     ```

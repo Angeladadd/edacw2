@@ -26,24 +26,24 @@ resource "harvester_cloudinit_secret" "cloud-config" {
     })
 }
 
-resource "harvester_virtualmachine" "hostvm" {
+resource "harvester_virtualmachine" "workervm" {
   
-  count = 1
+  count = var.worker_count
 
-  name                 = "${var.username}-host-${format("%02d", count.index + 1)}-${random_id.secret.hex}"
+  name                 = "${var.username}-worker-${format("%02d", count.index + 1)}-${random_id.secret.hex}"
   namespace            = var.namespace
   restart_after_update = true
 
-  description = "Cluster Host Node"
+  description = "Cluster Compute Node"
 
-  cpu    = 2
-  memory = "4Gi"
+  cpu    = 4
+  memory = "32Gi"
 
   efi         = true
   secure_boot = false
 
   run_strategy    = "RerunOnFailure"
-  hostname        = "${var.username}-host-${format("%02d", count.index + 1)}-${random_id.secret.hex}"
+  hostname        = "${var.username}-worker-${format("%02d", count.index + 1)}-${random_id.secret.hex}"
   reserved_memory = "100Mi"
   machine_type    = "q35"
 
@@ -57,7 +57,7 @@ resource "harvester_virtualmachine" "hostvm" {
   disk {
     name       = "rootdisk"
     type       = "disk"
-    size       = "10Gi"
+    size       = "25Gi"
     bus        = "virtio"
     boot_order = 1
 
@@ -65,19 +65,22 @@ resource "harvester_virtualmachine" "hostvm" {
     auto_delete = true
   }
 
+  disk {
+    name       = "datadisk"
+    type       = "disk"
+    size       = "200Gi"
+    bus        = "virtio"
+    boot_order = 2
+
+    auto_delete = true
+  }
+
   tags = {
     condenser_ingress_isEnabled = true
     condenser_ingress_isAllowed = true
-    condenser_ingress_prometheus_hostname = "${var.username}-prometheus"
-    condenser_ingress_prometheus_port = 9090
-    condenser_ingress_node_hostname = "${var.username}-node"
-    condenser_ingress_node_port = 9100
-    condenser_ingress_grafana_hostname = "${var.username}-grafana"
-    condenser_ingress_grafana_port = 3000
   }
 
   cloudinit {
     user_data_secret_name = harvester_cloudinit_secret.cloud-config.name
   }
 }
-
