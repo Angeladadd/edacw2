@@ -1,0 +1,20 @@
+---
+- name: Copy private key to hostnode
+  hosts: hostnode
+  become: true
+  tasks:
+    - name: Create .ssh directory if it doesn't exist
+      file:
+        path: /home/almalinux/.ssh
+        state: directory
+        mode: '0700'
+        owner: almalinux
+        group: almalinux
+
+    - name: Copy private key
+      copy:
+        src: ~/.ssh/edacw2
+        dest: /home/almalinux/.ssh/edacw2
+        mode: '0600'
+        owner: almalinux
+        group: almalinux

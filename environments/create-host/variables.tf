@@ -20,7 +20,7 @@ variable username {
 
 variable keyname {
   type = string
-  default = "ucabc46-cnc-2"
+  default = "ucabc46-edacw2"
 }
 
 variable lecturerkeypath {
