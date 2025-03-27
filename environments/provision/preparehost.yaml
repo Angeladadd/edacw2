@@ -1,5 +1,5 @@
 ---
-- name: Copy private key to hostnode
+- name: Prepare host machine
   hosts: hostnode
   become: true
   become_user: root
@@ -24,6 +24,22 @@
       copy:
         src: ~/.ssh/edacw2.pub
         dest: /home/almalinux/.ssh/id_ed25519.pub
+        mode: '0644'
+        owner: almalinux
+        group: almalinux
+    
+    - name: Clone Git repo
+      git:
+        repo: "git@github.com:Angeladadd/edacw2.git"
+        dest: /home/almalinux/edacw2
+        version: main
+        key_file: /home/almalinux/.ssh/id_ed25519
+        accept_hostkey: yes
+
+    - name: Copy ansible inventory
+      copy:
+        src: hosts.ini
+        dest: /home/almalinux/edacw2/environments/ansible/hosts.ini
         mode: '0644'
         owner: almalinux
         group: almalinux

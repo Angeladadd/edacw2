@@ -14,10 +14,10 @@ output worker_vm_ids {
   value = harvester_virtualmachine.workervm.*.id
 }
 
-output grafana_hostname {
-  value = harvester_virtualmachine.hostvm[*].tags["condenser_ingress_grafana_hostname"]
+output "username" {
+  value = var.username
 }
 
-output prometheus_hostname {
-  value = harvester_virtualmachine.hostvm[*].tags["condenser_ingress_prometheus_hostname"]
-}
+output "namespace" {
+  value = var.namespace
+} 
