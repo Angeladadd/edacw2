@@ -1,58 +1,42 @@
 ```mermaid
 sequenceDiagram
-    participant Client as 客户端
-    participant Master as 管理节点
-    participant Worker as 计算/存储节点
+    participant User as 用户
+    participant Slurm as Slurm控制节点
+    participant Worker1-4 as 计算节点
     participant BeeGFS as 分布式存储
-    participant Redis as 缓存服务
-
-    Client->>Master: 提交图像数据集
-    Note over Master: 哈希分片策略生成
     
-    Master->>Worker: MPI_Scatter(分片路径)
-    loop 分片存储优化
-        Worker->>Worker: 合并小文件为16MB块
-        Worker->>Worker: 计算CRC32校验码
-        Worker->>BeeGFS: RDMA写元数据(HDD1)
-        Worker->>BeeGFS: 批量写对象数据(HDD2)
-        BeeGFS-->>Worker: 返回存储位置映射
-        Worker->>Master: MPI_Send(存储确认)
+    User->>Slurm: 1. sbatch提交作业请求
+    Note over User,Slurm: 包含参数：<br/>- 节点数<br/>- CPU/内存需求<br/>- 检查点间隔
+    
+    Slurm->>Slurm: 2. 队列调度与资源分配
+    Note right of Slurm: 调度策略：<br/>- Fairshare<br/>- 优先级队列<br/>- 资源匹配
+    
+    Slurm->>Worker1-4: 3. srun分发任务
+    Note over Slurm,Worker1-4: MPI_Comm_spawn启动进程<br/>设置环境变量：<br/>SLURM_JOB_NODELIST<br/>SLURM_CPUS_PER_TASK
+    
+    loop 4. 特征处理流水线（并行）
+        Worker1-4->>BeeGFS: 4.1 读取原始图像分片
+        BeeGFS-->>Worker1-4: 返回图像数据
+        Worker1-4->>Worker1-4: 4.2 OpenMP并行处理
+        Note over Worker1-4: 流水线阶段：<br/>- 解码<br/>- ResNet50推理<br/>- FP16量化
+        Worker1-4->>BeeGFS: 4.3 存储特征向量
+        Worker1-4->>Slurm: 4.4 定期心跳汇报
     end
     
-    Master->>Worker: MPI_Bcast(启动特征计算)
-    loop 流水线特征提取
-        Worker->>Worker: OpenMP加载批次图像
-        Worker->>Worker: SIMD加速预处理
-        Worker->>Worker: ResNet50+FP16量化
-        Worker->>Worker: 本地特征缓存(LRU)
-        Worker->>BeeGFS: 异步批量写特征
-        Worker->>Master: MPI_Send(进度报告)
+    Worker1-4->>Slurm: 5. 本地完成信号
+    Slurm->>Slurm: 6. 全局状态聚合
+    alt 所有节点完成
+        Slurm->>Worker1-4: 7. 触发全局TopK计算
+        Worker1-4->>BeeGFS: 7.1 读取特征数据
+        Worker1-4->>Worker1-4: 7.2 本地TopK筛选
+        Worker1-4->>Slurm: 7.3 提交本地结果
+        Slurm->>Slurm: 7.4 多路归并排序
+        Slurm->>BeeGFS: 7.5 存储全局TopK
+    else 超时/失败
+        Slurm->>Worker1-4: 7. 终止任务<br/>并记录检查点
     end
     
-    Master->>Worker: MPI_Bcast(启动索引构建)
-    loop 可靠索引构建
-        Worker->>Worker: 加载本地特征
-        Worker->>Worker: 构建HNSW分片索引
-        Worker->>Worker: 生成索引校验和
-        Worker->>Master: MPI_Allgather(路由表)
-        Master-->>Worker: 返回全局路由版本
-        Worker->>BeeGFS: 持久化索引分片
-    end
-    
-    Client->>Master: 提交查询请求
-    Master->>Worker: MPI_Bcast(查询向量+版本)
-    loop 分层检索
-        Worker->>Worker: 本地HNSW搜索Top100
-        Worker->>Worker: 结果校验和验证
-        Worker->>Master: MPI_Gather(结果+校验)
-        Master->>Master: 多路归并排序
-        Master->>Master: 全局TopK校验
-    end
-    
-    Master->>Client: 返回最终结果
-    opt 分级持久化
-        Master->>BeeGFS: 写HDF5全量结果
-        Master->>Redis: 异步缓存热点结果
-        Redis-->>Master: 缓存确认
-    end
+    Slurm->>User: 8. 作业完成通知
+    Note over Slurm,User: 包含：<br/>- 执行时间<br/>- 资源用量<br/>- 结果路径
+    User->>BeeGFS: 9. 访问最终结果
 ```
