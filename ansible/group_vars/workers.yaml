@@ -1,1 +1,1 @@
-is_beegfs_worker: true
+node_role: "worker"
