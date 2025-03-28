@@ -1,0 +1,6 @@
+- name: Image Retrival Environment
+  hosts: all
+  become: true
+  become_user: root
+  roles:
+    - image_retrival

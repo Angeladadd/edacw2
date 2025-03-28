@@ -24,3 +24,19 @@
     ```sh
     sh sync_keys.sh
     ```
+
+### Configure environments
+
+1. Login to the host node
+    ```sh
+    ssh <host node ip>
+    ```
+
+2. Run ansible scripts to install dependencies and configure environments on hosts(localhost) and workers
+    ```sh
+    cd ~/edacw2/ansible
+    # copy the inventory files
+    cp ~/hosts.ini .
+    ansible-playbook -i hosts.ini install.yaml
+    source ~/.bashrc
+    ```

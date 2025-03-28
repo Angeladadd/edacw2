@@ -31,3 +31,12 @@
       include_role:
         name: system
         tasks_from: second_disk.yaml
+
+- name: Reboot workers
+  hosts: workers
+  become: yes
+  become_user: root
+  tasks:
+    - name: Reboot workers
+      ansible.builtin.command:
+        cmd: "reboot"

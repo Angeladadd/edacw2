@@ -1,0 +1,10 @@
+- name: Install OpenMP and developing tools
+  ansible.builtin.dnf:
+    name:
+      - libgomp
+      - openblas-devel
+      - opencv-devel
+      - curl-devel
+      - libcurl-devel
+    state: present
+  

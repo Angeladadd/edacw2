@@ -1,0 +1,44 @@
+- name: Create installation directory
+  ansible.builtin.file:
+    path: "{{ onnx_install_path }}"
+    state: directory
+    mode: 0755
+
+- name: Download ONNX Runtime
+  ansible.builtin.get_url:
+    url: "https://github.com/microsoft/onnxruntime/releases/download/v{{ onnx_version }}/onnxruntime-linux-x64-{{ onnx_version }}.tgz"
+    dest: "/tmp/onnxruntime.tgz"
+    checksum: "sha256:5492f9065f87538a286fb04c8542e9ff7950abb2ea6f8c24993a940006787d87"
+
+- name: Extract and Install
+  ansible.builtin.unarchive:
+    src: "/tmp/onnxruntime.tgz"
+    dest: "{{ onnx_install_path }}"
+    remote_src: yes
+    extra_opts: --strip-components=1
+
+- name: Set environment variables
+  ansible.builtin.lineinfile:
+    path: /etc/environment
+    line: 'export LD_LIBRARY_PATH={{ onnx_install_path }}/lib:$LD_LIBRARY_PATH'
+
+- name: Export ONNX_PATH
+  ansible.builtin.lineinfile:
+    insertafter: "EOF"
+    line: "export ONNX_PATH={{ onnx_install_path }}"
+    path: /home/almalinux/.bashrc
+    state: present
+
+- name: Create library config file
+  ansible.builtin.copy:
+    dest: /etc/ld.so.conf.d/onnxruntime.conf
+    content: "{{ onnx_install_path }}/lib\n"
+    owner: root
+    group: root
+    mode: 0644
+
+- name: Update dynamic linker cache
+  ansible.builtin.command: ldconfig
+  changed_when: false
+  register: ldconfig_result
+

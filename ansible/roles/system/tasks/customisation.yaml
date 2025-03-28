@@ -14,6 +14,10 @@
       - python3-devel
       - python3-pip
       - python3-virtualenv
+      - g++
+      - openmpi-devel
+      - openmpi
+      - python3-mpi4py-openmpi
       - patch
       - bzip2
       - make
@@ -21,11 +25,6 @@
       - links
       - wget
       - unzip
-      - ufw
-      - java-11-openjdk
-      - golang
-      - nginx
-      - zip
     state: latest
 
 - name: Set en-GB localization
@@ -45,3 +44,20 @@
     src: ./files/ssh_config
     dest: /home/almalinux/.ssh/config
     mode: '0644'
+
+- name: OpenMPI Config directory
+  ansible.builtin.file:
+    path: /home/almalinux/.openmpi
+    state: directory
+
+- name: OpenMPI Config
+  ansible.builtin.copy:
+    src: ./files/mca-params.conf
+    dest: /home/almalinux/.openmpi/mca-params.conf
+
+- name: Add OpenMPI to path
+  ansible.builtin.lineinfile:
+    insertafter: "EOF"
+    line: "export PATH=/usr/lib64/openmpi/bin:$PATH"
+    path: /home/almalinux/.bashrc
+    state: present
