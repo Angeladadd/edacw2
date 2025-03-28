@@ -31,8 +31,16 @@
     ```sh
     ssh <host node ip>
     ```
+2. Install ansible and git
+   ```sh
+   sudo dnf install -y ansible git
+   ```
+4. Clone git repo
+   ```sh
+   git clone git@github.com:Angeladadd/edacw2.git
+   ```
 
-2. Run ansible scripts to install dependencies and configure environments on hosts(localhost) and workers
+5. Run ansible scripts to install dependencies and configure environments on hosts(localhost) and workers
     ```sh
     cd ~/edacw2/ansible
     # copy the inventory files
