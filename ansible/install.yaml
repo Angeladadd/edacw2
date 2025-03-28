@@ -1,2 +1,4 @@
 - import_playbook: system.yaml
 - import_playbook: monitor.yaml
+- import_playbook: config_host.yaml
+- import_playbook: config_worker.yaml

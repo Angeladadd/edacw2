@@ -38,5 +38,8 @@
   become_user: root
   tasks:
     - name: Reboot workers
-      ansible.builtin.command:
-        cmd: "reboot"
+      ansible.builtin.reboot:
+        msg: "Rebooting worker node"
+        connect_timeout: 5
+        reboot_timeout: 600
+        test_command: uptime

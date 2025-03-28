@@ -1,0 +1,7 @@
+---
+- name: Configure host node
+  hosts: hostnode
+  become: true
+  become_user: root
+  roles:
+    - host
