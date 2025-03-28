@@ -4,3 +4,11 @@
   become_user: root
   roles:
     - image_retrival
+
+- name: Download model file
+  hosts: hostnode
+  tasks:
+    - name: Download model file
+      include_role:
+        name: image_retrival
+        tasks_from: deploy_model.yaml

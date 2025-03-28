@@ -4,45 +4,67 @@
 #include "image_processor.h"
 #include "inference_engine.h"
 #include <fstream>
+#include <filesystem>
 
 int main(int argc, char** argv) {
-    // 初始化MPI环境
+    // Initialize MPI environment
     auto cluster = ClusterEnv::init();
+    std::cout << "Process " << cluster.rank << "/" << cluster.size << " initialized\n";
     
-    // 加载URL列表
+    // Create necessary directories
+    std::filesystem::create_directories(cluster.shared_path + "/images");
+    std::filesystem::create_directories(cluster.shared_path + "/features");
+    
+    // Load URL list
     std::vector<std::string> urls;
     std::ifstream fin(cluster.shared_path + "/urls.txt");
     std::string line;
     while (std::getline(fin, line)) urls.push_back(line);
+    std::cout << "Process " << cluster.rank << ": Loaded " << urls.size() << " URLs\n";
     
-    // 分配任务
+    // Allocate tasks
     auto my_tasks = allocate_tasks(urls.size(), cluster.rank, cluster.size);
+    std::cout << "Process " << cluster.rank << ": Assigned " << my_tasks.size() << " tasks\n";
     
-    // 创建模型会话（每个进程独立）
+    // Create model session (independent for each process)
     auto session = create_ort_session(cluster.shared_path + "/resnet50.onnx");
+    std::cout << "Process " << cluster.rank << ": Created ONNX session\n";
     
     #pragma omp parallel for
     for (int task_id : my_tasks) {
-        // 下载图片
-        std::string img_path = cluster.shared_path + "/images/img_" + 
-                             std::to_string(task_id) + ".jpg";
-        download_image(urls[task_id], img_path);
-        
-        // 处理图片
-        cv::Mat image = cv::imread(img_path);
-        auto processed = preprocess_image(image);
-        auto input_tensor = convert_to_tensor(processed);
-        
-        // 推理
-        auto features = run_inference(session, input_tensor);
-        
-        // 保存结果
-        std::string output_path = cluster.shared_path + "/features/feat_" +
-                                std::to_string(task_id) + ".bin";
-        std::ofstream fout(output_path, std::ios::binary);
-        fout.write(reinterpret_cast<char*>(features.data()), 
-                 features.size() * sizeof(float));
+        try {
+            // Download image
+            std::string img_path = cluster.shared_path + "/images/img_" + 
+                                 std::to_string(task_id) + ".jpg";
+            if (!download_image(urls[task_id], img_path)) {
+                std::cerr << "Process " << cluster.rank << ": Failed to download image " << task_id << "\n";
+                continue;
+            }
+            
+            // Process image
+            cv::Mat image = cv::imread(img_path);
+            if (image.empty()) {
+                std::cerr << "Process " << cluster.rank << ": Failed to read image " << task_id << "\n";
+                continue;
+            }
+            auto processed = preprocess_image(image);
+            auto input_tensor = convert_to_tensor(processed);
+            
+            // Run inference
+            auto features = run_inference(session, input_tensor);
+            
+            // Save results
+            std::string output_path = cluster.shared_path + "/features/feat_" +
+                                    std::to_string(task_id) + ".bin";
+            std::ofstream fout(output_path, std::ios::binary);
+            fout.write(reinterpret_cast<char*>(features.data()), 
+                     features.size() * sizeof(float));
+        } catch (const std::exception& e) {
+            std::cerr << "Process " << cluster.rank << ": Error processing task " << task_id 
+                      << ": " << e.what() << "\n";
+        }
     }
+    std::cout << "Process " << cluster.rank << ": Completed all tasks\n";
     
     MPI_Finalize();
     return 0;

@@ -1,0 +1,15 @@
+- name: Ensure NFS directory exists with correct permissions
+  ansible.builtin.file:
+    path: /nfs
+    state: directory
+    mode: '0755'
+    owner: almalinux
+    group: almalinux
+
+- name: Download model file
+  ansible.builtin.get_url:
+    url: https://huggingface.co/Qdrant/resnet50-onnx/resolve/main/model.onnx
+    dest: /nfs/resnet50.onnx
+    checksum: sha256:4f0558b775c85b568012f7174cadda33fb4b4e5a253ce17e5d839f123e0bc7e6
+    owner: almalinux
+    group: almalinux

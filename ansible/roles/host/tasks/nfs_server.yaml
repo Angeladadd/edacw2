@@ -2,6 +2,9 @@
   ansible.builtin.file:
     path: /nfs
     state: directory
+    mode: "0755"
+    owner: almalinux
+    group: almalinux
 
 - name: Create exports file
   ansible.builtin.template:
