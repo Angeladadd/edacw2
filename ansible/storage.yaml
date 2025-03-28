@@ -1,0 +1,20 @@
+- name: Setup BeeGFS Cluster
+  hosts: workers
+  become: true
+  become_user: root
+  roles:
+    - beegfs
+  tasks:
+    - name: Configure BeeGFS Host
+      include_role:
+        name: beegfs
+        tasks_from: beegfs_host.yaml
+      when: node_role == "manager"
+    - name: Configure BeeGFS Storage
+      include_role:
+        name: beegfs
+        tasks_from: beegfs_storage.yaml
+    - name: Configure BeeGFS Client
+      include_role:
+        name: beegfs
+        tasks_from: beegfs_client.yaml
