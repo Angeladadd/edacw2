@@ -31,11 +31,7 @@
     ```sh
     ssh <host node ip>
     ```
-2. Install ansible and git
-   ```sh
-   sudo dnf install -y ansible git
-   ```
-4. Clone git repo
+2.  Clone git repo
    ```sh
    git clone git@github.com:Angeladadd/edacw2.git
    ```
@@ -45,8 +41,14 @@
     cd ~/edacw2/ansible
     # copy the inventory files
     cp ~/hosts.ini .
+    # update kernel and system configuration
+    ansible-playbook -i hosts.ini system.yaml
+    # reboot the loginnode(this step is necessary for beegfs client config)
+    sudo reboot
+
+    # install all dependencies and config cluster
+    cd ~/edacw2/ansible
     ansible-playbook -i hosts.ini install.yaml
-    source ~/.bashrc
     ```
 
 ### Image Retrival 
