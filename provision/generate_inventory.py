@@ -41,8 +41,11 @@ def main():
     inventory_content += f"grafana_hostname={username}-grafana\n"
     inventory_content += f"namespace={namespace}\n\n"
     
-    inventory_content += "[hosts]\n"
-    inventory_content += f"hostnode ansible_host={host_ips[0]}\n"
+    inventory_content += "[login]\n"
+    inventory_content += f"loginnode ansible_host={host_ips[0]}\n"
+
+    inventory_content += "\n[host]\n"
+    inventory_content += f"hostnode ansible_host={worker_ips[0]}\n"
     
     inventory_content += "\n[workers]\n"
     for i, ip in enumerate(worker_ips, 1):
