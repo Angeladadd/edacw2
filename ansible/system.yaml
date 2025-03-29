@@ -10,8 +10,8 @@
     - name: Share common keys
       include_role:
         name: system
-        tasks_from: commonkeys.yaml
-      when: inventory_hostname in groups["workers"]
+        tasks_from: sharecommonkeys.yaml
+      when: inventory_hostname not in groups["login"]
 
 - name: Configure Basic System
   hosts: all
