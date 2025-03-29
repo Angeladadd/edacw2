@@ -27,9 +27,9 @@
 
 ### Configure environments
 
-1. Login to the host node
+1. Login to the login node
     ```sh
-    ssh <host node ip>
+    ssh <loginnode ip>
     ```
 2.  Clone git repo
    ```sh
