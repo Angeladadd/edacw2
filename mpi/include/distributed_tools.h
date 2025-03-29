@@ -17,7 +17,7 @@ struct ClusterEnv {
             MPI_Comm_rank(MPI_COMM_WORLD, &env.rank);
             MPI_Comm_size(MPI_COMM_WORLD, &env.size);
             const char* path = std::getenv("SHARED_PATH");
-            env.shared_path = path ? path : "/nfs";
+            env.shared_path = path ? path : "/beegfs";
             initialized = true;
         }
         return env;

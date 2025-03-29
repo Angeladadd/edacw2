@@ -37,7 +37,7 @@ std::cout << "Process " << cluster.rank << ": Loaded " << urls.size() << " URLs\
     std::cout << "Process " << cluster.rank << ": Assigned " << my_tasks.size() << " tasks\n";
     
     // Create model session (independent for each process)
-    auto session = create_ort_session(cluster.shared_path + "/resnet50.onnx");
+    auto session = create_ort_session(cluster.shared_path + "/models/resnet50.onnx");
     std::cout << "Process " << cluster.rank << ": Created ONNX session\n";
     
     #pragma omp parallel for

@@ -1,4 +1,4 @@
-- name: Ensure NFS directory exists with correct permissions
+- name: Ensure beegfs directory exists with correct permissions
   ansible.builtin.file:
     path: /beegfs/models
     state: directory
@@ -6,10 +6,12 @@
     owner: almalinux
     group: almalinux
 
-- name: Download model file
+- name: Download model file to temporary directory
   ansible.builtin.get_url:
     url: https://huggingface.co/Qdrant/resnet50-onnx/resolve/main/model.onnx
-    dest: /beegfs/models/resnet50.onnx
+    dest: /tmp/resnet50.onnx
     checksum: sha256:4f0558b775c85b568012f7174cadda33fb4b4e5a253ce17e5d839f123e0bc7e6
-    owner: almalinux
-    group: almalinux
+
+- name: Move model file to beegfs directory
+  ansible.builtin.shell:
+    cmd: mv /tmp/resnet50.onnx /beegfs/models/resnet50.onnx
