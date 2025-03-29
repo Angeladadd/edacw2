@@ -48,3 +48,7 @@
     ansible-playbook -i hosts.ini install.yaml
     source ~/.bashrc
     ```
+
+### Image Retrival 
+
+Dataset: https://github.com/cvdfoundation/open-images-dataset?tab=readme-ov-file#download-full-dataset-with-google-storage-transfer
