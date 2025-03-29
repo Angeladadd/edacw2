@@ -15,13 +15,23 @@ int main(int argc, char** argv) {
     std::filesystem::create_directories(cluster.shared_path + "/images");
     std::filesystem::create_directories(cluster.shared_path + "/features");
     
-    // Load URL list
+    // Load TSV file
     std::vector<std::string> urls;
-    std::ifstream fin(cluster.shared_path + "/urls.txt");
+    std::ifstream fin(cluster.shared_path + "/open-images-dataset-train0.tsv");  // Changed to .tsv extension
     std::string line;
-    while (std::getline(fin, line)) urls.push_back(line);
-    std::cout << "Process " << cluster.rank << ": Loaded " << urls.size() << " URLs\n";
-    
+
+    // Skip file header
+    std::getline(fin, line);
+
+    // Extract first column from each line
+    // for testing, only use the first 20 lines
+    while (std::getline(fin, line) && urls.size() < 20) {
+        size_t tab_pos = line.find('\t');
+        urls.push_back((tab_pos != std::string::npos) ? 
+                    line.substr(0, tab_pos) : line);
+    }
+
+std::cout << "Process " << cluster.rank << ": Loaded " << urls.size() << " URLs\n";
     // Allocate tasks
     auto my_tasks = allocate_tasks(urls.size(), cluster.rank, cluster.size);
     std::cout << "Process " << cluster.rank << ": Assigned " << my_tasks.size() << " tasks\n";
