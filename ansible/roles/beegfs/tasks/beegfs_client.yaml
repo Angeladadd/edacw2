@@ -2,9 +2,26 @@
   ansible.builtin.file:
     path: /beegfs
     state: directory
+    mode: 0755
+    owner: root
+    group: root
+
 - name: Configure client
   ansible.builtin.command:
-    cmd: /opt/beegfs/sbin/beegfs-setup-client -m hostnode
+    cmd: /opt/beegfs/sbin/beegfs-setup-client -m {{ beegfs_host }}
+
+- name: Add SELinux context to BeeGFS mount in fstab
+  ansible.builtin.replace:
+    path: /etc/fstab
+    regexp: '^(beegfs.*/beegfs beegfs )(\S+)( .*)$'
+    replace: '\1\2,context="system_u:object_r:default_t:s0"\3'
+  register: fstab_modified
+
+- name: Remount BeeGFS
+  ansible.builtin.command:
+    cmd: mount -o remount /beegfs
+  when: fstab_modified.changed
+
 - name: Auth file
   ansible.builtin.copy:
     src: ./.generated/connauthfile
@@ -12,37 +29,45 @@
     owner: root
     group: root
     mode: 400
+
 - name: Mounts file
   ansible.builtin.copy:
     src: files/beegfs-mounts.conf
     dest: /etc/beegfs/beegfs-mounts.conf
     owner: root
     group: root
+
+# 后续原有任务保持不变...
 - name: fix helperconf
   ansible.builtin.replace:
     path: /etc/beegfs/beegfs-helperd.conf
     regexp: 'connAuthFile[ \t]+='
     replace: 'connAuthFile=/etc/beegfs/connauthfile'
+
 - name: fix client conf
   ansible.builtin.replace:
     path: /etc/beegfs/beegfs-client.conf
     regexp: 'connAuthFile[ \t]+='
     replace: 'connAuthFile=/etc/beegfs/connauthfile'
+
 - name: start helperd
   ansible.builtin.systemd_service:
     name: beegfs-helperd
     state: started
     enabled: true
+
 - name: start client
   ansible.builtin.systemd_service:
     name: beegfs-client
     state: started
     enabled: true
+
 - name: Make user directory
   ansible.builtin.file:
     path: /beegfs/almalinux
     state: directory
     owner: almalinux
+
 - name: Create home directory sym-link
   ansible.builtin.file:
     src: /beegfs/almalinux

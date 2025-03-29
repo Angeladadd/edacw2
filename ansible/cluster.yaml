@@ -1,0 +1,29 @@
+- name: Setup Slurm Cluster
+  hosts: all
+  become: true
+  become_user: root
+  tasks:
+    - name: Generate Munge keys
+      include_role:
+        name: slurm
+        tasks_from: mungekey.yaml
+      when: inventory_hostname in groups["login"]
+    - name: Share Munge key
+      include_role:
+        name: slurm
+        tasks_from: sharemungekey.yaml
+      when: inventory_hostname in groups["workers"]
+    - name: Setup Slurm config
+      include_role:
+        name: slurm
+        tasks_from: slurmconf.yaml
+    - name: Setup Slurm server
+      include_role:
+        name: slurm
+        tasks_from: slurmserver.yaml
+      when: inventory_hostname == slurm_host
+    - name: Setup Slurm workers
+      include_role:
+        name: slurm
+        tasks_from: slurmworker.yaml
+      when: inventory_hostname in groups["workers"]

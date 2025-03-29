@@ -25,6 +25,10 @@
       - links
       - wget
       - unzip
+      - slurm
+      - slurm-slurmd
+      - slurm-slurmctld
+      - munge
     state: latest
 
 - name: Set en-GB localization

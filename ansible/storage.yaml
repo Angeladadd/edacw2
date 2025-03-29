@@ -9,7 +9,7 @@
       include_role:
         name: beegfs
         tasks_from: beegfs_host.yaml
-      when: inventory_hostname in groups["host"]
+      when: inventory_hostname == beegfs_host
     - name: Configure BeeGFS Storage
       include_role:
         name: beegfs

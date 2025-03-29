@@ -1,0 +1,5 @@
+- name: Start Slurmd
+  ansible.builtin.systemd_service:
+    name: slurmd
+    state: started
+    enabled: true

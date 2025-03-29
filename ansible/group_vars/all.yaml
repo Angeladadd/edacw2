@@ -1,0 +1,2 @@
+slurm_host: workernode1
+beegfs_host: workernode1
