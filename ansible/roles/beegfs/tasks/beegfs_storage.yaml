@@ -8,7 +8,7 @@
     state: directory
 - name: Configure client
   ansible.builtin.command:
-    cmd: /opt/beegfs/sbin/beegfs-setup-storage -p /home/almalinux/data/beegfs_data/target -m {{ beegfs_mgmt_node }}
+    cmd: /opt/beegfs/sbin/beegfs-setup-storage -p /home/almalinux/data/beegfs_data/target -m hostnode
 - name: Auth file
   ansible.builtin.copy:
     src: ./.generated/connauthfile

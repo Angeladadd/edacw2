@@ -10,7 +10,7 @@
         tasks_from: nodeexporter.yaml
 
 - name: Set Up Monitoring
-  hosts: hostnode
+  hosts: loginnode
   become: true
   become_user: root
   roles:

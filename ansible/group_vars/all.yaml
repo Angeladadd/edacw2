@@ -1,1 +1,0 @@
-beegfs_mgmt_node: "{{ hostvars['workernode1'].ansible_host }}"

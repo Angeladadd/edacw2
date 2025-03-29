@@ -15,7 +15,7 @@
     state: directory
 - name: Configure metadata
   ansible.builtin.command:
-    cmd: /opt/beegfs/sbin/beegfs-setup-meta -p /beegfs_data/md -m {{ beegfs_mgmt_node }}
+    cmd: /opt/beegfs/sbin/beegfs-setup-meta -p /beegfs_data/md -m hostnode
 - name: Auth file
   ansible.builtin.copy:
     src: ./.generated/connauthfile

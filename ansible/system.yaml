@@ -1,45 +1,34 @@
 ---
 - name: Share common keys
-  hosts: hostnode
+  hosts: all
   tasks:
     - name: Share common keys
       include_role:
         name: system
         tasks_from: commonkeys.yaml
-
-- name: Set up ssh connection
-  hosts: workers
-  tasks:
+      when: inventory_hostname in groups["login"]
     - name: Share common keys
       include_role:
         name: system
-        tasks_from: sharecommonkeys.yaml
+        tasks_from: commonkeys.yaml
+      when: inventory_hostname in groups["workers"]
 
-- name: Setup system environment
+- name: Configure Basic System
   hosts: all
-  become: yes
+  become: true
   become_user: root
   roles:
     - system
-
-- name: Mount second disk
-  hosts: workers
-  become: yes
-  become_user: root
   tasks:
     - name: Mount second disk
       include_role:
         name: system
         tasks_from: second_disk.yaml
-
-- name: Reboot workers
-  hosts: workers
-  become: yes
-  become_user: root
-  tasks:
+      when: inventory_hostname in groups["workers"]
     - name: Reboot workers
       ansible.builtin.reboot:
         msg: "Rebooting worker node"
         connect_timeout: 5
         reboot_timeout: 600
         test_command: uptime
+      when: inventory_hostname in groups["workers"]

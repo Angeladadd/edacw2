@@ -6,7 +6,7 @@
     - image_retrival
 
 - name: Download model file
-  hosts: hostnode
+  hosts: loginnode
   tasks:
     - name: Download model file
       include_role:
