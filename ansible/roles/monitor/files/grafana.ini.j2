@@ -1,5 +1,5 @@
 [all]
-{{ groups["hosts"][0] }} ansible_user=admin ansible_ssh_pass=admin
+{{ groups["login"][0] }} ansible_user=admin ansible_ssh_pass=admin
 
 [security]
 allow_embedding = true
