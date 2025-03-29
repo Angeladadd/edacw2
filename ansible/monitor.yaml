@@ -1,6 +1,6 @@
 ---
 - name: Set up nodeexporter
-  hosts: all
+  hosts: login:workers
   become: true
   become_user: root
   tasks:
@@ -10,7 +10,7 @@
         tasks_from: nodeexporter.yaml
 
 - name: Set Up Monitoring
-  hosts: loginnode
+  hosts: login
   become: true
   become_user: root
   roles:

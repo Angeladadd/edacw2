@@ -1,6 +1,6 @@
 ---
 - name: Share common keys
-  hosts: all
+  hosts: login:workers
   tasks:
     - name: Share common keys
       include_role:
@@ -14,7 +14,7 @@
       when: inventory_hostname not in groups["login"]
 
 - name: Configure Basic System
-  hosts: all
+  hosts: login:workers
   become: true
   become_user: root
   roles:
@@ -31,4 +31,4 @@
         connect_timeout: 5
         reboot_timeout: 600
         test_command: uptime
-      when: inventory_hostname in groups["workers"]
+      when: inventory_hostname not in groups["login"]

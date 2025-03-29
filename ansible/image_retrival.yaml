@@ -1,12 +1,12 @@
 - name: Image Retrival Environment
-  hosts: all
+  hosts: login:workers
   become: true
   become_user: root
   roles:
     - image_retrival
 
 - name: Download model file
-  hosts: loginnode
+  hosts: login
   tasks:
     - name: Download model file
       include_role:
