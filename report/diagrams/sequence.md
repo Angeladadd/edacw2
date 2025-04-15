@@ -2,17 +2,16 @@
 sequenceDiagram
     participant User
     participant Slurm
-    participant NFS as NFS元数据存储
     participant BeeGFS as BeeGFS高性能存储
     participant Worker as 计算节点
 
     User->>Slurm: 提交作业
     Slurm->>Worker: 启动MPI进程
     
-    Worker->>NFS: 1. 获取TSV分片锁
-    activate NFS
-    NFS-->>Worker: 返回分片路径(如part-000.tsv)
-    deactivate NFS
+    Worker->>BeeGFS: 1. 获取TSV分片锁
+    activate BeeGFS
+    BeeGFS-->>Worker: 返回分片路径(如part-000.tsv)
+    deactivate BeeGFS
 
     loop 混合存储流水线
         Worker->>BeeGFS: 2. 流式读取TSV(顺序读)
@@ -20,7 +19,7 @@ sequenceDiagram
         Worker->>Worker: 3. 并行下载图片(HTTP/3)
         Worker->>Worker: 4. ResNet50推理流水线
         Worker->>BeeGFS: 5. 追加写入特征数据
-        Worker->>NFS: 6. 更新处理进度
+        Worker->>BeeGFS: 6. 更新处理进度
     end
 
     Worker->>Slurm: 报告分片完成
