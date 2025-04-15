@@ -5,10 +5,18 @@
   roles:
     - image_retrival
 
-- name: Download model file
-  hosts: login
+- name: Deploy code
+  hosts: workers
   tasks:
-    - name: Download model file
+    - name: Deploy pipeline code
       include_role:
         name: image_retrival
-        tasks_from: deploy_model.yaml
+        tasks_from: deploy_code.yaml
+
+# - name: Download model file
+#   hosts: login
+#   tasks:
+#     - name: Download model file
+#       include_role:
+#         name: image_retrival
+#         tasks_from: deploy_model.yaml

@@ -1,0 +1,5 @@
+- name: Synchronize code to slurm server
+  synchronize: 
+    src: /home/almalinux/edacw2/pipeline
+    dest: /home/almalinux/
+    mode: push
