@@ -7,3 +7,21 @@
     access: proxy
     tls_skip_verify: true
     uid: prometheus-hostnode
+
+- name: Copy dashboard config
+  ansible.builtin.copy:
+    src: ./files/dashboard.json
+    dest: /home/almalinux
+    mode: 0644
+
+- name: Create dashboard
+  community.grafana.grafana_dashboard:
+    path: /home/almalinux/dashboard.json
+    url: "{{ grafana_url }}"
+    url_username: "{{ grafana_user }}"
+    url_password: "{{ grafana_password }}"
+    state: present
+  register: dashboard_result
+  until: dashboard_result is succeeded
+  retries: 3
+  delay: 10
