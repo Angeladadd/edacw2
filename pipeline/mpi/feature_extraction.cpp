@@ -7,24 +7,10 @@
 #include <filesystem>
 
 #include "cluster_env.h"
+#include "io_utils.h"
 
 using namespace std;
 
-vector<string> getImageUrlsFromTSV(const string &filename) {
-    vector<string> urls;
-    ifstream fin(filename);
-    string line;
-    // Extract each line from the TSV file
-    while (getline(fin, line)) {
-        size_t tab_pos = line.find('\t');
-        if (tab_pos != string::npos) {
-            urls.push_back(line.substr(0, tab_pos));
-        } else {
-            urls.push_back(line);
-        }
-    }
-    return urls;
-}
 
 void performFeatureExtraction(const string& shardFilename, int rank, int worldSize) {
     // Stage 1: Acquire TSV shard from BeeGFS.
@@ -33,14 +19,23 @@ void performFeatureExtraction(const string& shardFilename, int rank, int worldSi
     // Stage 2: Read the TSV file to get image URLs.
     cout << "Rank " << rank << ": [2] Reading image URLs from " << shardFilename << "." << endl;
     vector<string> imageUrls = getImageUrlsFromTSV(shardFilename);
+
     
     // Stage 3: Process each image URL.
-    for (const auto &url : imageUrls) {
+
+    // take first 10 URLs for testing
+    imageUrls = vector<string>(imageUrls.begin(), imageUrls.begin() + 10);
+    for (const string url : imageUrls) {
         cout << "Rank " << rank << ": [3] Processing URL: " << url << "." << endl;
 
         // Step 3a: Download image from URL.
         cout << "Rank " << rank << ": [3a] Downloading image from URL: " << url << " using HTTP/3." << endl;
-        // TODO: Insert download logic.
+        cv::Mat image;
+        bool success = download_image(url, image);
+        if (!success) {
+            cout << "Rank " << rank << ": [3a] Failed to download image from URL: " << url << "." << endl;
+            continue; // Skip to the next URL if download fails
+        }
 
         // Step 3b: Run ResNet50 inference.
         cout << "Rank " << rank << ": [3b] Running ResNet50 inference on the downloaded image." << endl;
