@@ -13,6 +13,14 @@
         name: image_retrival
         tasks_from: deploy_code.yaml
 
+- name: Upload data
+  hosts: login
+  tasks:
+    - name: Upload data to BeeGFS
+      include_role:
+        name: image_retrival
+        tasks_from: data.yaml
+
 # - name: Download model file
 #   hosts: login
 #   tasks:

@@ -4,21 +4,35 @@
 #include <string>
 #include <vector>
 #include <thread>
+#include <filesystem>
+
+#include "cluster_env.h"
 
 using namespace std;
 
-void performFeatureExtraction(int rank, int worldSize) {
+vector<string> getImageUrlsFromTSV(const string &filename) {
+    vector<string> urls;
+    ifstream fin(filename);
+    string line;
+    // Extract each line from the TSV file
+    while (getline(fin, line)) {
+        size_t tab_pos = line.find('\t');
+        if (tab_pos != string::npos) {
+            urls.push_back(line.substr(0, tab_pos));
+        } else {
+            urls.push_back(line);
+        }
+    }
+    return urls;
+}
+
+void performFeatureExtraction(const string& shardFilename, int rank, int worldSize) {
     // Stage 1: Acquire TSV shard from BeeGFS.
-    string shardFilename = "shard_" + to_string(rank) + ".tsv";
     cout << "Rank " << rank << ": [1] Requesting shard file '" << shardFilename << "' from BeeGFS." << endl;
     
     // Stage 2: Read the TSV file to get image URLs.
     cout << "Rank " << rank << ": [2] Reading image URLs from " << shardFilename << "." << endl;
-    vector<string> imageUrls;
-    // TODO: Replace with actual file reading logic.
-    // For demonstration, add dummy URLs.
-    imageUrls.push_back("https://c1.staticflickr.com/5/4129/5215831864_46f356962f_o.jpg");
-    imageUrls.push_back("https://c1.staticflickr.com/5/4129/5215831864_ee4e8c6535_z.jpg");
+    vector<string> imageUrls = getImageUrlsFromTSV(shardFilename);
     
     // Stage 3: Process each image URL.
     for (const auto &url : imageUrls) {
@@ -44,18 +58,23 @@ void performFeatureExtraction(int rank, int worldSize) {
 }
 
 int main(int argc, char* argv[]) {
-    MPI_Init(&argc, &argv);
+    // TODO: replace the hardcoded path with a command line argument
+    string image_url_tsv = "/home/almalinux/beegfs🐝/image_urls.tsv";
+
+    // Initialize MPI environment
+    auto cluster = ClusterEnv::init();
+    std::cout << "Process " << cluster.rank << "/" << cluster.size << " initialized\n";
     
-    int rank, worldSize;
-    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
-    MPI_Comm_size(MPI_COMM_WORLD, &worldSize);
+    // Create necessary directories
+    std::filesystem::create_directories(cluster.shared_path + "/images");
+    std::filesystem::create_directories(cluster.shared_path + "/features");
     
-    cout << "Rank " << rank << ": Starting Feature Extraction Job on " << worldSize << " processes." << endl;
+    cout << "Rank " << cluster.rank << ": Starting Feature Extraction Job on " << cluster.size << " processes." << endl;
     
-    performFeatureExtraction(rank, worldSize);
+    performFeatureExtraction(image_url_tsv, cluster.rank, cluster.size);
     
     MPI_Barrier(MPI_COMM_WORLD);
-    cout << "Rank " << rank << ": Exiting Feature Extraction Job." << endl;
+    cout << "Rank " << cluster.rank << ": Exiting Feature Extraction Job." << endl;
     
     MPI_Finalize();
     return 0;

@@ -1,0 +1,24 @@
+- name: Ensure destination directory exists
+  file:
+    path: "{{ beegfs_usr_dir }}"
+    state: directory
+    mode: '0755'
+
+- name: Check if source file exists
+  ansible.builtin.stat:
+    path: "/home/almalinux/edacw2/data/test_image_urls.tsv"
+  register: file_check
+
+- name: Upload local file to BeeGFS
+  ansible.builtin.shell: "mv /home/almalinux/edacw2/data/test_image_urls.tsv {{ image_urls_dir}}"
+  when: file_check.stat.exists
+
+
+# - name: Configure stripe pattern on the uploaded file
+#   command: "beegfs-ctl --setpattern {{ image_urls_dir }} --stripesize=1048576"
+#   register: stripe_result
+#   changed_when: stripe_result.rc == 0
+
+# - name: Display stripe configuration result
+#   debug:
+#     msg: "{{ stripe_result.stdout }}"

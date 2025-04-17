@@ -37,7 +37,6 @@
     owner: root
     group: root
 
-# 后续原有任务保持不变...
 - name: fix helperconf
   ansible.builtin.replace:
     path: /etc/beegfs/beegfs-helperd.conf
@@ -71,5 +70,5 @@
 - name: Create home directory sym-link
   ansible.builtin.file:
     src: /beegfs/almalinux
-    dest: "/home/almalinux/beegfs🐝"
+    dest: "{{ beegfs_usr_dir }}"
     state: link
