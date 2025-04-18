@@ -45,11 +45,6 @@ void perform_feature_extraction(const string& shardFilename,
     // Stage 3: Process each URL
     #pragma omp parallel for
     for (const auto& url : imageUrls) {
-        LOG_I("Task {}: [3] Processing URL: {}.", taskId, url);
-
-        // 3a: Download image
-        LOG_I("Task {}: [3a] Downloading image from URL: {} using HTTP/3.",
-              taskId, url);
         cv::Mat image;
         if (!download_image(url, image)) {
             LOG_W("Task {}: [3a] Failed to download image from URL: {}.",
@@ -57,29 +52,14 @@ void perform_feature_extraction(const string& shardFilename,
             continue;
         }
 
-        // 3b: Preprocess image
-        LOG_I("Task {}: [3b] Preprocessing image.", taskId);
         auto preprocessedImage = preprocess_image(image);
         auto input_tensor      = convert_to_tensor(preprocessedImage);
-        LOG_I("Task {}: [3b] Image preprocessed.", taskId);
-
-        // 3c: Run inference
-        LOG_I("Task {}: [3c] Running ResNet50 inference on the downloaded image.",
-              taskId);
         auto features = run_inference(session, input_tensor);
-        LOG_I("Task {}: [3c] Inference completed.", taskId);
-
-        // 3d: Write feature
-        LOG_I("Task {}: [3d] Writing extracted feature for URL: {} to BeeGFS.",
-              taskId, url);
         string feat_str = fmt::format("{}", fmt::join(features, ","));
         #pragma omp critical(writeFeatures)
         {
             featureFile << url << '\t' << feat_str << '\n';
         }
-        LOG_I("Task {}: [3d] Wrote features for URL: {}.", taskId, url);
-
-        LOG_I("Task {}: [3] Finished processing URL: {}.", taskId, url);
         // collector.incCounter("feature_extraction_completed");
     }
 

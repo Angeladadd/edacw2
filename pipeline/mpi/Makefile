@@ -15,7 +15,7 @@ ONNX_PATH = /home/almalinux/onnx
 # Default target builds both executables.
 all: feature_extraction similarity_retrieval
 
-feature_extraction: feature_extraction.cpp
+feature_extraction: feature_extraction_pc.cpp
 	${CXX} ${CXXFLAGS} ${OPENCV_CFLAGS} $^ -o $@ ${OPENCV_LIBS} ${LDFLAGS}
 
 similarity_retrieval: similarity_retrieval.cpp

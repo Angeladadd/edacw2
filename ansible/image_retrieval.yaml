@@ -13,18 +13,18 @@
         name: image_retrieval
         tasks_from: deploy_code.yaml
 
-- name: Upload data
-  hosts: workernode1
-  tasks:
-    - name: Upload data to BeeGFS
-      include_role:
-        name: image_retrieval
-        tasks_from: data.yaml
+# - name: Upload data
+#   hosts: workernode1
+#   tasks:
+#     - name: Upload data to BeeGFS
+#       include_role:
+#         name: image_retrieval
+#         tasks_from: data.yaml
 
-- name: Download model file
-  hosts: login
-  tasks:
-    - name: Download model file
-      include_role:
-        name: image_retrieval
-        tasks_from: deploy_model.yaml
+# - name: Download model file
+#   hosts: login
+#   tasks:
+#     - name: Download model file
+#       include_role:
+#         name: image_retrieval
+#         tasks_from: deploy_model.yaml
