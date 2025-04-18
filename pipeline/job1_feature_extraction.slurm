@@ -4,9 +4,11 @@
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --time=01:00:00
+#SBATCH --output=feature_extraction_%j.out
+#SBATCH --error=feature_extraction_%j.err
 
 export SHARD_DIR=/beegfs/almalinux/shards
 IDX=$(printf "%02d" $SLURM_ARRAY_TASK_ID)
 shardFile=${SHARD_DIR}/chunk_${IDX}
 
-./feature_extraction $shardFile
+./mpi/feature_extraction $shardFile
