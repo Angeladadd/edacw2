@@ -40,7 +40,7 @@ void perform_feature_extraction(const string& shardFilename,
           taskId, shardFilename);
     vector<string> imageUrls = get_image_urls_from_tsv(shardFilename);
 
-    auto session = create_ort_session("/beegfs/almalinux/models/resnet50.onnx");
+    auto session = create_ort_session("/beegfs/almalinux/models/model.onnx");
 
     // Stage 3: Process each URL
     #pragma omp parallel for

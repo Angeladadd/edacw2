@@ -47,7 +47,7 @@ void perform_feature_extraction(const string& shardFilename,
           taskId, shardFilename);
     vector<string> imageUrls = get_image_urls_from_tsv(shardFilename);
 
-    auto session = create_ort_session("/beegfs/almalinux/models/resnet50.onnx");
+    auto session = create_ort_session("/beegfs/almalinux/models/model.onnx");
 
     // ================== Stage 3: Producer-Consumer Pattern ==================
     pc::ConcurrentQueue<ProcessingTask> queue(128);  // The queue can cache up to 128 tasks
@@ -87,10 +87,22 @@ void perform_feature_extraction(const string& shardFilename,
                     {
                         // Process a single task
                         if (task.is_valid) {
-                            auto preprocessed = preprocess_image(task.image);
-                            auto input_tensor = convert_to_tensor(preprocessed);
-                            auto features = run_inference(session, input_tensor);
-                            string feat_str = fmt::format("{}", fmt::join(features, ","));
+                            const int num_aug = 4;
+                            auto aug_images = preprocess_image_with_aug(task.image, num_aug);
+                            auto input_tensor = convert_to_tensor(aug_images);
+                            auto features = run_batch_inference(session, input_tensor);
+                            // compute the mean of the features
+                            vector<float> mean_features(features[0].size(), 0.0f);
+                            for (const auto& feature : features) {
+                                for (size_t j = 0; j < feature.size(); ++j) {
+                                    mean_features[j] += feature[j];
+                                }
+                            }
+                            for (auto& val : mean_features) {
+                                val /= num_aug;
+                            }
+
+                            string feat_str = fmt::format("{}", fmt::join(mean_features, ","));
                             
                             #pragma omp critical(writeFeatures)
                             {

@@ -1,6 +1,27 @@
 #pragma once
 #include <opencv2/opencv.hpp>
 #include <vector>
+#include <random>
+
+// Image rotation function (automatically adjusts canvas)
+cv::Mat rotate_image(const cv::Mat& src, double angle, 
+                    const cv::Scalar& bg_color = cv::Scalar(0,0,0)) {
+    cv::Point2f center(src.cols/2.0f, src.rows/2.0f);
+    cv::Mat rot_mat = cv::getRotationMatrix2D(center, angle, 1.0);
+    
+    // Calculate the boundary after rotation
+    cv::Rect2f bbox = cv::RotatedRect(cv::Point2f(), src.size(), angle)
+                     .boundingRect2f();
+    
+    // Adjust the rotation matrix
+    rot_mat.at<double>(0,2) += bbox.width/2.0 - src.cols/2.0;
+    rot_mat.at<double>(1,2) += bbox.height/2.0 - src.rows/2.0;
+
+    cv::Mat dst;
+    cv::warpAffine(src, dst, rot_mat, bbox.size(), 
+                  cv::INTER_LINEAR, cv::BORDER_CONSTANT, bg_color);
+    return dst;
+}
 
 inline cv::Mat preprocess_image(cv::Mat& image) {
     cv::Mat resized, rgb, normalized;
@@ -19,13 +40,58 @@ inline cv::Mat preprocess_image(cv::Mat& image) {
     return normalized;
 }
 
-inline std::vector<float> convert_to_tensor(const cv::Mat& image) {
-    std::vector<float> tensor(1 * 3 * 224 * 224);
-    for (int c = 0; c < 3; ++c) {
-        for (int h = 0; h < 224; ++h) {
-            for (int w = 0; w < 224; ++w) {
-                tensor[c * 224 * 224 + h * 224 + w] = 
-                    image.at<cv::Vec3f>(h, w)[c];
+// Enhanced preprocessing function (returns multiple augmented results)
+inline std::vector<cv::Mat> preprocess_image_with_aug(cv::Mat& image, int num_aug = 5) {
+    std::vector<cv::Mat> results;
+    
+    // Random number generator
+    std::random_device rd;
+    std::mt19937 gen(rd());
+    std::uniform_real_distribution<> scale_dist(0.7, 1.3);  // Scaling range
+    std::uniform_real_distribution<> angle_dist(-15, 15);   // Rotation angle range
+    std::bernoulli_distribution flip_dist{0.5};             // 50% probability of flipping
+
+    for (int i = 0; i < num_aug; ++i) {
+        cv::Mat processed = image.clone();
+
+        // Random scaling (maintaining aspect ratio)
+        double scale = scale_dist(gen);
+        cv::resize(processed, processed, cv::Size(), scale, scale);
+
+        // Random rotation (with automatic canvas adjustment)
+        double angle = angle_dist(gen);
+        processed = rotate_image(processed, angle);
+
+        // Random flipping
+        if (flip_dist(gen)) {
+            cv::flip(processed, processed, 1);  // Horizontal flip
+        }
+
+        results.push_back(preprocess_image(processed).clone());
+    }
+
+    return results;
+}
+
+inline std::vector<float> convert_to_tensor(const std::vector<cv::Mat>& images) {
+    const int batch_size = images.size();
+    std::vector<float> tensor(batch_size * 3 * 224 * 224);
+
+    for (int b = 0; b < batch_size; ++b) {
+        CV_Assert(images[b].rows == 224 && images[b].cols == 224);
+        CV_Assert(images[b].type() == CV_32FC3);
+
+        const cv::Mat& image = images[b];
+        for (int c = 0; c < 3; ++c) {
+            for (int h = 0; h < 224; ++h) {
+                const cv::Vec3f* row_ptr = image.ptr<cv::Vec3f>(h);
+                for (int w = 0; w < 224; ++w) {
+                    const int index = b * (3 * 224 * 224) 
+                                    + c * (224 * 224) 
+                                    + h * 224 
+                                    + w;
+                    tensor[index] = row_ptr[w][c];
+                }
             }
         }
     }
