@@ -1,89 +1,138 @@
 #include <mpi.h>
+#include <fstream>
+#include <sstream>
 #include <iostream>
 #include <vector>
 #include <string>
-#include <utility>
+#include <cmath>
+#include <queue>
+#include <unordered_map>
+#include <algorithm>
+#include <filesystem>
+#include <numeric>
+#include <cstdlib>
+#include <fmt/core.h>
+#include "cluster_env.h"
+#include "io_utils.h"
+#include "logging.h"
 
-using namespace std;
+#pragma pack(push,1)
+struct SimRec { int q_idx, n_idx; float sim; };
+#pragma pack(pop)
 
-// Define a structure to hold similarity results.
-struct SimilarityResult {
-    string imageUrl;                                // Image URL.
-    vector<pair<string, double>> similarImages;     // List of (other image URL, similarity score) pairs.
-};
-
-vector<SimilarityResult> computeLocalTopK(int rank) {
-    cout << "Rank " << rank << ": [1] Computing local TopK similarity results." << endl;
-    vector<SimilarityResult> localResults;
-    
-    // TODO: Insert logic to read local feature data from BeeGFS and compute similarity.
-    // For demonstration, create a dummy similarity result.
-    SimilarityResult dummy;
-    dummy.imageUrl = "dummy_image_from_rank_" + to_string(rank);
-    dummy.similarImages.push_back(make_pair("dummy_similar_image", 0.99));
-    localResults.push_back(dummy);
-    
-    cout << "Rank " << rank << ": [1] Completed local TopK computation." << endl;
-    return localResults;
-}
-
-vector<SimilarityResult> mergeGlobalTopK(const vector< vector<SimilarityResult> >& allLocalResults) {
-    cout << "Rank 0: [2] Merging local TopK results to compute global TopK." << endl;
-    vector<SimilarityResult> globalResults;
-    
-    // TODO: Replace with merging logic (e.g., multi-way merge using min-heap).
-    // For demonstration, concatenate all results.
-    for (const auto &local : allLocalResults) {
-        for (const auto &result : local) {
-            globalResults.push_back(result);
-        }
-    }
-    
-    cout << "Rank 0: [2] Global TopK merge complete." << endl;
-    return globalResults;
-}
-
-void performSimilarityRetrieval(int rank, int worldSize) {
-    // Stage 1: Each process computes its local TopK similarity.
-    vector<SimilarityResult> localTopK = computeLocalTopK(rank);
-    
-    // Stage 2: Master (rank 0) gathers local TopK results.
-    if (rank == 0) {
-        cout << "Rank 0: [3] Gathering local TopK results from all ranks." << endl;
-        vector< vector<SimilarityResult> > allLocalResults(worldSize);
-        allLocalResults[0] = localTopK;
-        
-        // TODO: For each non-master rank, receive local results (using MPI_Recv or MPI_Gather).
-        cout << "Rank 0: [3] (Dummy) Collected local TopK results from other ranks." << endl;
-        
-        // Stage 3: Merge the collected results into a global TopK.
-        vector<SimilarityResult> globalTopK = mergeGlobalTopK(allLocalResults);
-        
-        // Stage 4: Write the global TopK results to BeeGFS.
-        cout << "Rank 0: [4] Storing global TopK results to BeeGFS." << endl;
-        // TODO: Insert BeeGFS write operation for global results.
-    } else {
-        // Non-master ranks send their local TopK results to rank 0.
-        cout << "Rank " << rank << ": [3] Sending local TopK results to Rank 0." << endl;
-        // TODO: Serialize and send localTopK using MPI_Send.
-    }
-    
-    MPI_Barrier(MPI_COMM_WORLD);
-    cout << "Rank " << rank << ": [5] Finalizing Similarity Retrieval Job." << endl;
+int owner_of(int idx, int N, int size) {
+    int base = N / size, rem = N % size;
+    if (idx < (base+1)*rem) return idx/(base+1);
+    return (idx - (base+1)*rem)/base + rem;
 }
 
 int main(int argc, char* argv[]) {
-    MPI_Init(&argc, &argv);
-    
-    int rank, worldSize;
-    MPI_Comm_rank(MPI_COMM_WORLD, &rank);
-    MPI_Comm_size(MPI_COMM_WORLD, &worldSize);
-    
-    cout << "Rank " << rank << ": Starting Similarity Retrieval Job on " << worldSize << " processes." << endl;
-    
-    performSimilarityRetrieval(rank, worldSize);
-    
-    cout << "Rank " << rank << ": Exiting Similarity Retrieval Job." << endl;
+    auto env = ClusterEnv::init();
+    int rank = env.rank, size = env.size;
+    LOG_I("Rank {}: [1] MPI initialized. World size: {}.", rank, size);
+
+    if (argc < 3) {
+        if (rank==0) LOG_E("Usage: %s <features_dir> <similarity_dir> <K>", argv[0]);
+        MPI_Finalize(); return 1;
+    }
+    std::string featuresDir = argv[1], similarityDir = argv[2];
+    int K = (argc>=4?std::stoi(argv[3]):10);
+    LOG_I("Rank {}: [2] featuresDir='{}', similarityDir='{}', K={}.",
+          rank, featuresDir.c_str(), similarityDir.c_str(), K);
+    std::filesystem::create_directories(similarityDir);
+
+    // Stage 3: load shards list & local subset
+    auto shards = list_feature_shards(featuresDir);
+    if (shards.empty()) { LOG_E("Task %d: [3] No feature shards found.", rank); MPI_Finalize(); return 1; }
+    auto shard_ids = allocate_tasks((int)shards.size(), rank, size);
+    std::vector<std::string> urls;
+    std::vector<std::vector<float>> feats;
+    for (int sid: shard_ids) {
+        LOG_I("Rank {}: [3] Loading shard '{}'.", rank, shards[sid].c_str());
+        load_feature_file(shards[sid], urls, feats);
+    }
+    int N = (int)urls.size();
+    if (!N) { LOG_E("Rank {}: [3] No features loaded.", rank); MPI_Finalize(); return 1; }
+    LOG_I("Rank {}: [3] Loaded {} feature vectors.", rank, N);
+
+    // Stage 4: normalize
+    LOG_I("Rank {}: [4] Normalizing.", rank);
+    for (auto &v:feats) {
+        float n = std::inner_product(v.begin(),v.end(),v.begin(),0.0f); n=std::sqrt(n);
+        if (n>0) for(auto &x:v) x/=n;
+    }
+    LOG_I("Rank {}: [4] Normalization complete.", rank);
+
+    // Stage 5: tasks q_idx partition
+    auto tasks = allocate_tasks(N, rank, size);
+    LOG_I("Rank {}: [5] {} queries assigned.", rank, tasks.size());
+
+    // 6: MPI_SimRec type
+    MPI_Datatype MPI_SimRec;
+    {
+        int blens[3] = {1,1,1};
+        MPI_Aint disp[3] = {offsetof(SimRec,q_idx), offsetof(SimRec,n_idx), offsetof(SimRec,sim)};
+        MPI_Datatype types[3] = {MPI_INT, MPI_INT, MPI_FLOAT};
+        MPI_Type_create_struct(3, blens, disp, types, &MPI_SimRec);
+        MPI_Type_commit(&MPI_SimRec);
+    }
+    LOG_I("Rank {}: [6] MPI_SimRec datatype created.", rank);
+
+    // 7: Compute local top-K
+    LOG_I("Rank {}: [7] Computing local top-{}.", rank, K);
+    std::vector<SimRec> local;
+    local.reserve(tasks.size() * K);
+    for (int idx : tasks) {
+        auto cmp = [](auto const &a, auto const &b) { return a.sim > b.sim; };
+        std::priority_queue<SimRec, std::vector<SimRec>, decltype(cmp)> pq(cmp);
+        for (int j = 0; j < N; ++j) {
+            if (j == idx) continue;
+            float s = std::inner_product(feats[idx].begin(), feats[idx].end(), feats[j].begin(), 0.0f);
+            if ((int)pq.size() < K) pq.push({idx, j, s});
+            else if (s > pq.top().sim) { pq.pop(); pq.push({idx, j, s}); }
+        }
+        std::vector<SimRec> tmp;
+        while (!pq.empty()) { tmp.push_back(pq.top()); pq.pop(); }
+        std::sort(tmp.begin(), tmp.end(), [](auto const &a, auto const &b) { return a.sim > b.sim; });
+        for (auto &r : tmp) local.push_back(r);
+    }
+    LOG_I("Rank {}: [7] Local computed ({}).", rank, local.size());
+
+    // 8: Exchange
+    LOG_I("Rank {}: [8] Exchanging results.", rank);
+    std::vector<std::vector<SimRec>> sendbuf(size);
+    for (auto &r : local) sendbuf[owner_of(r.q_idx,N,size)].push_back(r);
+    std::vector<int> sendcounts(size), sdispls(size);
+    int scum = 0;
+    for (int i = 0; i < size; ++i) { sendcounts[i] = sendbuf[i].size(); sdispls[i] = scum; scum += sendbuf[i].size(); }
+    std::vector<SimRec> sendflat; sendflat.reserve(scum);
+    for (auto &v : sendbuf) sendflat.insert(sendflat.end(), v.begin(), v.end());
+    std::vector<int> recvcounts(size), rdispls(size);
+    MPI_Alltoall(sendcounts.data(),1,MPI_INT, recvcounts.data(),1,MPI_INT, MPI_COMM_WORLD);
+    int rsum=0; for (int i=0;i<size;++i){rdispls[i]=rsum; rsum+=recvcounts[i];}
+    std::vector<SimRec> recvflat(rsum);
+    MPI_Alltoallv(sendflat.data(),sendcounts.data(),sdispls.data(),MPI_SimRec,
+                  recvflat.data(),recvcounts.data(),rdispls.data(),MPI_SimRec,
+                  MPI_COMM_WORLD);
+    LOG_I("Rank {}: [8] Received {}.", rank, rsum);
+
+    // 9: Merge & write
+    LOG_I("Rank {}: [9] Merging & writing.", rank);
+    std::unordered_map<int,std::vector<SimRec>> agg;
+    agg.reserve(rsum);
+    for (auto &r : recvflat) agg[r.q_idx].push_back(r);
+    std::ofstream out(fmt::format("{}/similarity_{}.tsv", similarityDir, rank));
+    for (int idx : tasks) {
+        auto &v = agg[idx];
+        std::sort(v.begin(), v.end(), [](auto const &a, auto const &b){return a.sim>b.sim;});
+        int rr=1;
+        for (int i=0;i<(int)v.size()&&i<K;++i)
+            out<<urls[idx]<<'\t'<<urls[v[i].n_idx]<<'\t'<<rr++<<'\t'<<v[i].sim<<'\n';
+    }
+    LOG_I("Rank {}: [9] Wrote output.", rank);
+
+    MPI_Type_free(&MPI_SimRec);
+    LOG_I("Rank {}: Completed.", rank);
     MPI_Finalize();
     return 0;
 }

@@ -68,3 +68,42 @@ bool download_image(const std::string& url, cv::Mat& image) {
     image = cv::imdecode(buffer, cv::IMREAD_COLOR);
     return !image.empty();
 }
+
+/// Lists and sorts all "features_*.tsv" files in `featuresDir`.
+inline std::vector<std::filesystem::path> list_feature_shards(const std::string& featuresDir) {
+    namespace fs = std::filesystem;
+    std::vector<fs::path> shards;
+    for (auto& entry : fs::directory_iterator(featuresDir)) {
+        if (entry.path().extension() == ".tsv" &&
+            entry.path().stem().string().rfind("features_", 0) == 0) {
+            shards.push_back(entry.path());
+        }
+    }
+    std::sort(shards.begin(), shards.end());
+    return shards;
+}
+
+/// Loads a single shard file (tsv) of format:
+///   <image_url>\t<comma-separated feature values>
+/// Appends entries to `urls` and `feats`.
+inline void load_feature_file(
+    const std::filesystem::path& shardPath,
+    std::vector<std::string>& urls,
+    std::vector<std::vector<float>>& feats)
+{
+    std::ifstream in(shardPath);
+    std::string line;
+    while (std::getline(in, line)) {
+        auto tab = line.find('\t');
+        if (tab == std::string::npos) continue;
+        urls.push_back(line.substr(0, tab));
+        std::string feat_str = line.substr(tab + 1);
+        std::vector<float> vec;
+        std::istringstream viss(feat_str);
+        std::string token;
+        while (std::getline(viss, token, ',')) {
+            vec.push_back(std::stof(token));
+        }
+        feats.push_back(std::move(vec));
+    }
+}
