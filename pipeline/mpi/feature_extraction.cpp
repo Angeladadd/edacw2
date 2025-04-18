@@ -80,7 +80,7 @@ void perform_feature_extraction(const string& shardFilename,
         LOG_I("Task {}: [3d] Wrote features for URL: {}.", taskId, url);
 
         LOG_I("Task {}: [3] Finished processing URL: {}.", taskId, url);
-        collector.incCounter("feature_extraction_completed");
+        // collector.incCounter("feature_extraction_completed");
     }
 
     // Stage 4: Completion
