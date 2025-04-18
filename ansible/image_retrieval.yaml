@@ -3,22 +3,22 @@
   become: true
   become_user: root
   roles:
-    - image_retrival
+    - image_retrieval
 
 - name: Deploy code
   hosts: workers
   tasks:
     - name: Deploy pipeline code
       include_role:
-        name: image_retrival
+        name: image_retrieval
         tasks_from: deploy_code.yaml
 
 - name: Upload data
-  hosts: login
+  hosts: workernode1
   tasks:
     - name: Upload data to BeeGFS
       include_role:
-        name: image_retrival
+        name: image_retrieval
         tasks_from: data.yaml
 
 - name: Download model file
@@ -26,5 +26,5 @@
   tasks:
     - name: Download model file
       include_role:
-        name: image_retrival
+        name: image_retrieval
         tasks_from: deploy_model.yaml

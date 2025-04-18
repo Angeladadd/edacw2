@@ -3,8 +3,14 @@
     path: "{{ beegfs_usr_dir }}"
     state: directory
     mode: '0755'
+
+- name: Download test_image_urls.tsv
+  ansible.builtin.get_url:
+    url: https://docs.google.com/uc?export=download&id=1rkvIXfCWj4j_U5bWjfcn4sPAWIsEuCVo
+    dest: /home/almalinux/test_image_urls.tsv
+
 - name: Upload local file to BeeGFS
-  ansible.builtin.shell: "cp /home/almalinux/edacw2/data/test_image_urls.tsv {{ beegfs_usr_dir }}/"
+  ansible.builtin.shell: "cp /home/almalinux/test_image_urls.tsv {{ beegfs_usr_dir }}/"
 
 - name: Ensure shards directory exists
   file:
