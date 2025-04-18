@@ -11,12 +11,14 @@
 #include "preprocessing.h"        // preprocess_image, convert_to_tensor
 #include "inference.h"            // create_ort_session, run_inference
 #include "logging.h"              // LOG_I, LOG_W, LOG_E
+#include "metrics.h"              // Collector
 
 using namespace std;
 
 void perform_feature_extraction(const string& shardFilename,
                               int taskId,
-                              const string& featuresDir)
+                              const string& featuresDir,
+                              metrics::Collector& collector)
 {
     // Stage 1: Log start
     LOG_I("Task {}: [1] Requesting shard file '{}' from BeeGFS.",
@@ -37,12 +39,6 @@ void perform_feature_extraction(const string& shardFilename,
     LOG_I("Task {}: [2] Reading image URLs from {}.",
           taskId, shardFilename);
     vector<string> imageUrls = get_image_urls_from_tsv(shardFilename);
-
-    // For testing, take first 10 URLs
-    if (imageUrls.size() > 10) {
-        imageUrls.resize(10);
-        LOG_I("Task {}: Truncated URL list to 10 for testing.", taskId);
-    }
 
     auto session = create_ort_session("/beegfs/almalinux/models/resnet50.onnx");
 
@@ -84,9 +80,11 @@ void perform_feature_extraction(const string& shardFilename,
         LOG_I("Task {}: [3d] Wrote features for URL: {}.", taskId, url);
 
         LOG_I("Task {}: [3] Finished processing URL: {}.", taskId, url);
+        collector.incCounter("feature_extraction_completed");
     }
 
     // Stage 4: Completion
+    featureFile.close();
     LOG_I("Task {}: [4] Completed feature extraction for shard '{}'.",
           taskId, shardFilename);
 }
@@ -98,6 +96,11 @@ int main(int argc, char* argv[])
         return 1;
     }
     string shardFile = argv[1];
+
+    const std::string dir  = "/var/lib/node_exporter/textfile_collector";
+    const std::string file = "custom_metrics.prom";
+
+    metrics::Collector collector(dir, file);
 
     // Determine task ID from SLURM array
     int taskId = 0;
@@ -114,7 +117,9 @@ int main(int argc, char* argv[])
 
     LOG_I("Task {}: Starting Feature Extraction Job on {}.",
           taskId, shardFile);
-    perform_feature_extraction(shardFile, taskId, featuresPath);
+    perform_feature_extraction(shardFile, taskId, featuresPath, collector);
+
+    collector.writeMetrics();
 
     LOG_I("Task {}: Exiting Feature Extraction Job.", taskId);
     return 0;
