@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=shard_proc_array
+#SBATCH --job-name=feature_extraction
 #SBATCH --array=0-15%4        # run up to 4 at once
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
