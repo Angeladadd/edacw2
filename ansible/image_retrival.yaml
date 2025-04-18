@@ -21,10 +21,10 @@
         name: image_retrival
         tasks_from: data.yaml
 
-# - name: Download model file
-#   hosts: login
-#   tasks:
-#     - name: Download model file
-#       include_role:
-#         name: image_retrival
-#         tasks_from: deploy_model.yaml
+- name: Download model file
+  hosts: login
+  tasks:
+    - name: Download model file
+      include_role:
+        name: image_retrival
+        tasks_from: deploy_model.yaml

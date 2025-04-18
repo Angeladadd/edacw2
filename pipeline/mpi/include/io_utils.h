@@ -1,3 +1,4 @@
+#pragma once
 #include <string>
 #include <vector>
 #include <fstream>
@@ -8,7 +9,7 @@
 using namespace std;
 
 // Function to extract image URLs from a TSV file
-vector<string> getImageUrlsFromTSV(const string &filename) {
+vector<string> get_image_urls_from_tsv(const string &filename) {
     vector<string> urls;
     ifstream fin(filename);
     string line;

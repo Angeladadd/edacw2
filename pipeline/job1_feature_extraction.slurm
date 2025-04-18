@@ -1,12 +1,12 @@
 #!/bin/bash
-#SBATCH --job-name=feature_extraction
-#SBATCH --nodes=4               # Adjust node count as needed.
-#SBATCH --ntasks-per-node=1     # One MPI task per node.
-#SBATCH --time=01:00:00         # Set appropriate walltime.
-#SBATCH --output=feature_extraction_%j.out
-#SBATCH --error=feature_extraction_%j.err
+#SBATCH --job-name=shard_proc_array
+#SBATCH --array=0-15%4        # run up to 4 at once
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --time=01:00:00
 
-module load mpi          # Load MPI module.
+export SHARD_DIR=/beegfs/almalinux/shards
+IDX=$(printf "%02d" $SLURM_ARRAY_TASK_ID)
+shardFile=${SHARD_DIR}/chunk_${IDX}
 
-# Launch the MPI executable.
-srun ./mpi/feature_extraction
+./feature_extraction $shardFile

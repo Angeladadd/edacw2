@@ -3,15 +3,52 @@
     path: "{{ beegfs_usr_dir }}"
     state: directory
     mode: '0755'
-
-- name: Check if source file exists
-  ansible.builtin.stat:
-    path: "/home/almalinux/edacw2/data/test_image_urls.tsv"
-  register: file_check
-
 - name: Upload local file to BeeGFS
-  ansible.builtin.shell: "mv /home/almalinux/edacw2/data/test_image_urls.tsv {{ image_urls_dir}}"
-  when: file_check.stat.exists
+  ansible.builtin.shell: "cp /home/almalinux/edacw2/data/test_image_urls.tsv {{ beegfs_usr_dir }}/"
+
+- name: Ensure shards directory exists
+  file:
+    path: "{{ beegfs_usr_dir }}/shards"
+    state: directory
+    mode: '0755'
+
+- name: Count lines in TSV (head node only)
+  ansible.builtin.command: wc -l {{ beegfs_usr_dir }}/test_image_urls.tsv
+  register: wc_lines
+  changed_when: false
+  run_once: true
+
+- name: Compute total_shards and per_shard_lines
+  ansible.builtin.set_fact:
+    total_lines: "{{ wc_lines.stdout.split()[0] | int }}"
+    total_shards: "{{ (mpi_ranks|int) * (shards_per_rank|int) }}"
+  run_once: true
+
+- name: Display total_lines and total_shards
+  debug:
+    msg: "Total lines: {{ total_lines }}, Total shards: {{ total_shards }}"
+
+- name: Compute per_shard_lines
+  set_fact:
+    per_shard_lines: >-
+      {{ 
+        (
+          (total_lines | int)
+          + (total_shards | int)
+          - 1
+        )
+        // (total_shards | int)
+      }}
+  run_once: true
+
+- name: Split big TSV into {{ total_shards }} chunks (head node only)
+  ansible.builtin.shell: |
+    split -d -l {{ per_shard_lines }} \
+          {{ beegfs_usr_dir }}/test_image_urls.tsv \
+          {{ beegfs_usr_dir }}/shards/chunk_
+  args:
+    creates: "{{ beegfs_usr_dir }}/shards/chunk_00"
+  run_once: true
 
 
 # - name: Configure stripe pattern on the uploaded file

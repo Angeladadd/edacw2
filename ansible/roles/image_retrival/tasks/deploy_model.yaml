@@ -1,6 +1,6 @@
 - name: Ensure beegfs directory exists with correct permissions
   ansible.builtin.file:
-    path: /beegfs/models
+    path: "{{ beegfs_usr_dir }}/models"
     state: directory
     mode: '0755'
     owner: almalinux
@@ -14,4 +14,4 @@
 
 - name: Move model file to beegfs directory
   ansible.builtin.shell:
-    cmd: mv /tmp/resnet50.onnx /beegfs/models/resnet50.onnx
+    cmd: mv /tmp/resnet50.onnx {{ beegfs_usr_dir }}/models/resnet50.onnx

@@ -5,7 +5,7 @@
 # Compiler Settings
 CXX = mpicxx
 CXXFLAGS = -std=c++17 -O3 -fopenmp -march=native -I./include -I${ONNX_PATH}/include -I/usr/include/opencv4 -I/usr/include/openmpi-x86_64
-LDFLAGS = -L${ONNX_PATH}/lib -lonnxruntime -lopenblas -lpthread -lcurl
+LDFLAGS = -L${ONNX_PATH}/lib -lonnxruntime -lopenblas -lpthread -lcurl -lfmt
 
 # Dependency Paths
 OPENCV_CFLAGS = $(shell pkg-config --cflags opencv4)

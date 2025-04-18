@@ -1,76 +1,121 @@
-#include <mpi.h>
-#include <iostream>
+// feature_extractor.cpp
 #include <fstream>
 #include <string>
 #include <vector>
 #include <thread>
 #include <filesystem>
-
-#include "cluster_env.h"
-#include "io_utils.h"
+#include <cstdlib>
+#include <fmt/core.h>
+#include <fmt/ranges.h>           // for fmt::join
+#include "io_utils.h"             // get_image_urls_from_tsv, download_image
+#include "preprocessing.h"        // preprocess_image, convert_to_tensor
+#include "inference.h"            // create_ort_session, run_inference
+#include "logging.h"              // LOG_I, LOG_W, LOG_E
 
 using namespace std;
 
+void perform_feature_extraction(const string& shardFilename,
+                              int taskId,
+                              const string& featuresDir)
+{
+    // Stage 1: Log start
+    LOG_I("Task {}: [1] Requesting shard file '{}' from BeeGFS.",
+          taskId, shardFilename);
 
-void performFeatureExtraction(const string& shardFilename, int rank, int worldSize) {
-    // Stage 1: Acquire TSV shard from BeeGFS.
-    cout << "Rank " << rank << ": [1] Requesting shard file '" << shardFilename << "' from BeeGFS." << endl;
-    
-    // Stage 2: Read the TSV file to get image URLs.
-    cout << "Rank " << rank << ": [2] Reading image URLs from " << shardFilename << "." << endl;
-    vector<string> imageUrls = getImageUrlsFromTSV(shardFilename);
+    string outFilename = featuresDir + "/features_" + to_string(taskId) + ".tsv";
+    LOG_I("Task {}: [1] Writing features to file: {}.",
+          taskId, outFilename);
 
-    
-    // Stage 3: Process each image URL.
+    ofstream featureFile(outFilename, ios::out | ios::trunc);
+    if (!featureFile) {
+        LOG_E("Task {}: Could not open feature output file '{}' for writing.",
+              taskId, outFilename);
+        return;
+    }
 
-    // take first 10 URLs for testing
-    imageUrls = vector<string>(imageUrls.begin(), imageUrls.begin() + 10);
-    for (const string url : imageUrls) {
-        cout << "Rank " << rank << ": [3] Processing URL: " << url << "." << endl;
+    // Stage 2: Read URLs
+    LOG_I("Task {}: [2] Reading image URLs from {}.",
+          taskId, shardFilename);
+    vector<string> imageUrls = get_image_urls_from_tsv(shardFilename);
 
-        // Step 3a: Download image from URL.
-        cout << "Rank " << rank << ": [3a] Downloading image from URL: " << url << " using HTTP/3." << endl;
+    // For testing, take first 10 URLs
+    if (imageUrls.size() > 10) {
+        imageUrls.resize(10);
+        LOG_I("Task {}: Truncated URL list to 10 for testing.", taskId);
+    }
+
+    auto session = create_ort_session("/beegfs/almalinux/models/resnet50.onnx");
+
+    // Stage 3: Process each URL
+    #pragma omp parallel for
+    for (const auto& url : imageUrls) {
+        LOG_I("Task {}: [3] Processing URL: {}.", taskId, url);
+
+        // 3a: Download image
+        LOG_I("Task {}: [3a] Downloading image from URL: {} using HTTP/3.",
+              taskId, url);
         cv::Mat image;
-        bool success = download_image(url, image);
-        if (!success) {
-            cout << "Rank " << rank << ": [3a] Failed to download image from URL: " << url << "." << endl;
-            continue; // Skip to the next URL if download fails
+        if (!download_image(url, image)) {
+            LOG_W("Task {}: [3a] Failed to download image from URL: {}.",
+                  taskId, url);
+            continue;
         }
 
-        // Step 3b: Run ResNet50 inference.
-        cout << "Rank " << rank << ": [3b] Running ResNet50 inference on the downloaded image." << endl;
-        // TODO: Insert image processing/inference logic.
+        // 3b: Preprocess image
+        LOG_I("Task {}: [3b] Preprocessing image.", taskId);
+        auto preprocessedImage = preprocess_image(image);
+        auto input_tensor      = convert_to_tensor(preprocessedImage);
+        LOG_I("Task {}: [3b] Image preprocessed.", taskId);
 
-        // Step 3c: Write feature to BeeGFS.
-        cout << "Rank " << rank << ": [3c] Writing extracted feature for URL: " << url << " to BeeGFS." << endl;
-        // TODO: Insert BeeGFS write operation.
-        
-        cout << "Rank " << rank << ": [3] Finished processing URL: " << url << "." << endl;
+        // 3c: Run inference
+        LOG_I("Task {}: [3c] Running ResNet50 inference on the downloaded image.",
+              taskId);
+        auto features = run_inference(session, input_tensor);
+        LOG_I("Task {}: [3c] Inference completed.", taskId);
+
+        // 3d: Write feature
+        LOG_I("Task {}: [3d] Writing extracted feature for URL: {} to BeeGFS.",
+              taskId, url);
+        string feat_str = fmt::format("{}", fmt::join(features, ","));
+        #pragma omp critical(writeFeatures)
+        {
+            featureFile << url << '\t' << feat_str << '\n';
+        }
+        LOG_I("Task {}: [3d] Wrote features for URL: {}.", taskId, url);
+
+        LOG_I("Task {}: [3] Finished processing URL: {}.", taskId, url);
     }
-    
-    // Stage 4: Signal completion for this shard.
-    cout << "Rank " << rank << ": [4] Completed feature extraction for shard '" << shardFilename << "'." << endl;
+
+    // Stage 4: Completion
+    LOG_I("Task {}: [4] Completed feature extraction for shard '{}'.",
+          taskId, shardFilename);
 }
 
-int main(int argc, char* argv[]) {
-    // TODO: replace the hardcoded path with a command line argument
-    string image_url_tsv = "/home/almalinux/beegfs🐝/image_urls.tsv";
+int main(int argc, char* argv[])
+{
+    if (argc < 2) {
+        LOG_E("Usage: {} <shard_tsv>", argv[0]);
+        return 1;
+    }
+    string shardFile = argv[1];
 
-    // Initialize MPI environment
-    auto cluster = ClusterEnv::init();
-    std::cout << "Process " << cluster.rank << "/" << cluster.size << " initialized\n";
-    
-    // Create necessary directories
-    std::filesystem::create_directories(cluster.shared_path + "/images");
-    std::filesystem::create_directories(cluster.shared_path + "/features");
-    
-    cout << "Rank " << cluster.rank << ": Starting Feature Extraction Job on " << cluster.size << " processes." << endl;
-    
-    performFeatureExtraction(image_url_tsv, cluster.rank, cluster.size);
-    
-    MPI_Barrier(MPI_COMM_WORLD);
-    cout << "Rank " << cluster.rank << ": Exiting Feature Extraction Job." << endl;
-    
-    MPI_Finalize();
+    // Determine task ID from SLURM array
+    int taskId = 0;
+    if (const char* arr = getenv("SLURM_ARRAY_TASK_ID")) {
+        taskId = stoi(arr);
+    }
+    LOG_I("Task {} initialized.", taskId);
+
+    // Set up shared directories
+    string sharedPath   = getenv("SHARED_PATH") ? getenv("SHARED_PATH")
+                                                 : "/beegfs/almalinux";
+    string featuresPath = sharedPath + "/features";
+    filesystem::create_directories(featuresPath);
+
+    LOG_I("Task {}: Starting Feature Extraction Job on {}.",
+          taskId, shardFile);
+    perform_feature_extraction(shardFile, taskId, featuresPath);
+
+    LOG_I("Task {}: Exiting Feature Extraction Job.", taskId);
     return 0;
 }

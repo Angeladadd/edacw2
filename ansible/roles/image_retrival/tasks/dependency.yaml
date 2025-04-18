@@ -6,5 +6,6 @@
       - opencv-devel
       - curl-devel
       - libcurl-devel
+      - fmt-devel
     state: present
   
