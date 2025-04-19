@@ -1,0 +1,3 @@
+---
+neo4j_repo_url: "https://yum.neo4j.com/stable/5"
+neo4j_gpg_key: "https://debian.neo4j.com/neotechnology.gpg.key"

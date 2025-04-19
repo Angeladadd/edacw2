@@ -8,4 +8,4 @@
 
 module load mpi
 
-srun --mpi=pmix ./mpi/similarity_retrieval /beegfs/almalinux/features /beegfs/almalinux/similarity 10
+srun --mpi=pmix ./similarity_retrieval /beegfs/almalinux/features /beegfs/almalinux/similarity 10

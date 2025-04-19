@@ -13,4 +13,4 @@ IDX=$(printf "%02d" $SLURM_ARRAY_TASK_ID)
 shardFile=${SHARD_DIR}/chunk_${IDX}
 
 export OMP_NUM_THREADS=3
-./mpi/feature_extraction $shardFile
+./feature_extraction $shardFile 0

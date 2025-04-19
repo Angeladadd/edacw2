@@ -1,0 +1,56 @@
+- name: Remove any pre‑existing Neo4j repo file
+  ansible.builtin.file:
+    path: /etc/yum.repos.d/neo4j.repo
+    state: absent
+
+- name: Install DNF plugins (skip any Neo4j repo)
+  ansible.builtin.dnf:
+    name: dnf-plugins-core
+    state: present
+    disablerepo: neo4j
+
+- name: Import Neo4j GPG key
+  ansible.builtin.rpm_key:
+    state: present
+    key: "{{ neo4j_gpg_key }}"
+
+- name: Add Neo4j YUM repository
+  ansible.builtin.yum_repository:
+    name: neo4j
+    description: "Neo4j RPM Repo"
+    baseurl: "{{ neo4j_repo_url }}"
+    gpgcheck: yes
+    gpgkey: "{{ neo4j_gpg_key }}"
+    enabled: yes
+
+- name: Prime the Neo4j repo cache
+  ansible.builtin.yum:
+    update_cache: yes
+    disablerepo: "*"
+    enablerepo: "neo4j"
+
+- name: Install Neo4j server (includes Browser)
+  ansible.builtin.dnf:
+    name: neo4j
+    state: latest
+
+- name: Create custom Neo4j data directory
+  ansible.builtin.file:
+    path: /home/almalinux/data/neo4j
+    state: directory
+    owner: neo4j
+    group: neo4j
+    mode: '0755'
+
+- name: Point Neo4j at new data directory
+  ansible.builtin.lineinfile:
+    path: /etc/neo4j/neo4j.conf
+    regexp: '^#?dbms.directories.data='
+    line: 'dbms.directories.data=/home/almalinux/data/neo4j'
+    backup: yes
+
+- name: Enable and start Neo4j service
+  ansible.builtin.service:
+    name: neo4j
+    enabled: true
+    state: started

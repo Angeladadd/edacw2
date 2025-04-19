@@ -43,6 +43,11 @@ inline cv::Mat preprocess_image(cv::Mat& image) {
 // Enhanced preprocessing function (returns multiple augmented results)
 inline std::vector<cv::Mat> preprocess_image_with_aug(cv::Mat& image, int num_aug = 5) {
     std::vector<cv::Mat> results;
+
+    if (num_aug <= 0) {
+        results.push_back(preprocess_image(image).clone());
+        return results;
+    }
     
     // Random number generator
     std::random_device rd;

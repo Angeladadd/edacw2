@@ -94,7 +94,7 @@ int main(int argc, char* argv[])
         return 1;
     }
     string shardFile = argv[1];
-    int numAug = 64;
+    int numAug = 0;
     if (argc > 2) {
         numAug = stoi(argv[2]);
     }

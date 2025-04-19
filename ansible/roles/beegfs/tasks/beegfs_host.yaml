@@ -6,9 +6,15 @@
   ansible.builtin.file:
     path: /beegfs_data/mgmt
     state: directory
+- name: Check if management location is empty
+  ansible.builtin.command:
+    cmd: ls -A /beegfs_data/mgmt
+  register: mgmt_dir
+  changed_when: false
 - name: Configure management
   ansible.builtin.command:
     cmd: /opt/beegfs/sbin/beegfs-setup-mgmtd -p /beegfs_data/mgmt
+  when: mgmt_dir.stdout == ""
 - name: Create metadata location
   ansible.builtin.file:
     path: /beegfs_data/md
