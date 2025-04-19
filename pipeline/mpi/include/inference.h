@@ -71,7 +71,6 @@ inline std::vector<std::vector<float>> run_batch_inference(
     const int64_t total_elements = outputs[0].GetTensorTypeAndShapeInfo().GetElementCount();
     CV_Assert(total_elements == batch_size * elements_per_sample);
 
-    #pragma omp parallel for schedule(static)  // Parallelize result filling
     for (int64_t b = 0; b < batch_size; ++b) {
         const int64_t offset = b * elements_per_sample;
         batch_results[b].assign(
