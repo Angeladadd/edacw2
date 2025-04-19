@@ -28,7 +28,9 @@
 
 - name: Install Flask via pip3
   pip:
-    name: flask
+    name: 
+      - flask
+      - gunicorn
     executable: pip3
 
 - name: Create systemd unit for Flask app
