@@ -6,5 +6,5 @@
 
 - name: Build code
   community.general.make:
-    chdir: /home/almalinux/pipeline/mpi
+    chdir: /home/almalinux/pipeline/
     target: all

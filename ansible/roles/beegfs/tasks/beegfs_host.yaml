@@ -1,51 +1,88 @@
-- name: Create temp directory
-  local_action: ansible.builtin.command mkdir -p ./.generated
-- name: Generate connauthfile
-  local_action: ansible.builtin.command dd if=/dev/random of=./.generated/connauthfile bs=128 count=1
-- name: Create management location
+- name: Ensure local .generated directory exists
+  ansible.builtin.file:
+    path: "./.generated"
+    state: directory
+    mode: '0755'
+  delegate_to: localhost
+  run_once: true
+
+- name: Check if auth file already exists
+  ansible.builtin.stat:
+    path: "./.generated/connauthfile"
+  register: auth_stat
+  delegate_to: localhost
+  run_once: true
+
+- name: Generate connauthfile (only if absent)
+  ansible.builtin.command: dd if=/dev/random of=./.generated/connauthfile bs=128 count=1
+  args:
+    creates: "./.generated/connauthfile"
+  when: not auth_stat.stat.exists
+  delegate_to: localhost
+  run_once: true
+
+- name: Ensure management directory is present
   ansible.builtin.file:
     path: /beegfs_data/mgmt
     state: directory
-- name: Check if management location is empty
-  ansible.builtin.command:
-    cmd: ls -A /beegfs_data/mgmt
-  register: mgmt_dir
-  changed_when: false
-- name: Configure management
-  ansible.builtin.command:
-    cmd: /opt/beegfs/sbin/beegfs-setup-mgmtd -p /beegfs_data/mgmt
-  when: mgmt_dir.stdout == ""
-- name: Create metadata location
+
+- name: Check if management directory is empty
+  ansible.builtin.find:
+    paths: /beegfs_data/mgmt
+    file_type: any
+    hidden: true
+    recurse: no
+  register: mgmt_contents
+
+- name: Initialize management (only if uninitialized)
+  ansible.builtin.command: /opt/beegfs/sbin/beegfs-setup-mgmtd -p /beegfs_data/mgmt
+  when: mgmt_contents.matched == 0
+
+- name: Ensure metadata directory is present
   ansible.builtin.file:
     path: /beegfs_data/md
     state: directory
-- name: Configure metadata
-  ansible.builtin.command:
-    cmd: /opt/beegfs/sbin/beegfs-setup-meta -p /beegfs_data/md -m {{ beegfs_host }}
-- name: Auth file
+
+- name: Check if metadata directory is empty
+  ansible.builtin.find:
+    paths: /beegfs_data/md
+    file_type: any
+    hidden: true
+    recurse: no
+  register: md_contents
+
+- name: Initialize metadata (only if uninitialized)
+  ansible.builtin.command: /opt/beegfs/sbin/beegfs-setup-meta -p /beegfs_data/md -m {{ beegfs_host }}
+  when: md_contents.matched == 0
+
+- name: Copy auth file to target hosts
   ansible.builtin.copy:
-    src: ./.generated/connauthfile
+    src: "./.generated/connauthfile"
     dest: /etc/beegfs/connauthfile
     owner: root
     group: root
-    mode: 400
-- name: fix manangement conf
+    mode: '0400'
+
+- name: Ensure connAuthFile set in management config
   ansible.builtin.replace:
     path: /etc/beegfs/beegfs-mgmtd.conf
-    regexp: 'connAuthFile[ \t]+='
+    regexp: '^connAuthFile\s*=.*'
     replace: 'connAuthFile=/etc/beegfs/connauthfile'
-- name: fix metadata conf
+
+- name: Ensure connAuthFile set in metadata config
   ansible.builtin.replace:
     path: /etc/beegfs/beegfs-meta.conf
-    regexp: 'connAuthFile[ \t]+='
+    regexp: '^connAuthFile\s*=.*'
     replace: 'connAuthFile=/etc/beegfs/connauthfile'
-- name: start mgmtd
-  ansible.builtin.systemd_service:
+
+- name: Ensure beegfs-mgmtd service is started & enabled
+  ansible.builtin.systemd:
     name: beegfs-mgmtd
     state: started
     enabled: true
-- name: start medadata
-  ansible.builtin.systemd_service:
+
+- name: Ensure beegfs-meta service is started & enabled
+  ansible.builtin.systemd:
     name: beegfs-meta
     state: started
     enabled: true

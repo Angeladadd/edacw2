@@ -1,14 +1,32 @@
+- name: Check /beegfs path
+  ansible.builtin.stat:
+    path: /beegfs
+  register: beegfs_path
+
+- name: Remove existing /beegfs if not a directory
+  ansible.builtin.file:
+    path: /beegfs
+    state: absent
+  when: beegfs_path.stat.exists and not beegfs_path.stat.isdir
+
 - name: Create mount location
   ansible.builtin.file:
     path: /beegfs
     state: directory
-    mode: 0755
+    mode: '0755'
     owner: root
     group: root
 
-- name: Configure client
+- name: Check for existing fstab entry
+  ansible.builtin.shell: grep -E '^beegfs.*/beegfs ' /etc/fstab
+  register: fstab_client
+  changed_when: false
+  failed_when: false
+
+- name: Configure client (only if not already in fstab)
   ansible.builtin.command:
     cmd: /opt/beegfs/sbin/beegfs-setup-client -m {{ beegfs_host }}
+  when: fstab_client.rc != 0
 
 - name: Add SELinux context to BeeGFS mount in fstab
   ansible.builtin.replace:
@@ -17,46 +35,46 @@
     replace: '\1\2,context="system_u:object_r:default_t:s0"\3'
   register: fstab_modified
 
-- name: Remount BeeGFS
+- name: Remount BeeGFS if fstab changed
   ansible.builtin.command:
     cmd: mount -o remount /beegfs
   when: fstab_modified.changed
 
-- name: Auth file
+- name: Copy auth file
   ansible.builtin.copy:
     src: ./.generated/connauthfile
     dest: /etc/beegfs/connauthfile
     owner: root
     group: root
-    mode: 400
+    mode: '0400'
 
-- name: Mounts file
+- name: Deploy BeeGFS mounts config
   ansible.builtin.copy:
     src: files/beegfs-mounts.conf
     dest: /etc/beegfs/beegfs-mounts.conf
     owner: root
     group: root
 
-- name: fix helperconf
+- name: Ensure connAuthFile in helperd conf
   ansible.builtin.replace:
     path: /etc/beegfs/beegfs-helperd.conf
-    regexp: 'connAuthFile[ \t]+='
+    regexp: '^connAuthFile\s*=.*'
     replace: 'connAuthFile=/etc/beegfs/connauthfile'
 
-- name: fix client conf
+- name: Ensure connAuthFile in client conf
   ansible.builtin.replace:
     path: /etc/beegfs/beegfs-client.conf
-    regexp: 'connAuthFile[ \t]+='
+    regexp: '^connAuthFile\s*=.*'
     replace: 'connAuthFile=/etc/beegfs/connauthfile'
 
-- name: start helperd
-  ansible.builtin.systemd_service:
+- name: Ensure beegfs-helperd service is running & enabled
+  ansible.builtin.systemd:
     name: beegfs-helperd
     state: started
     enabled: true
 
-- name: start client
-  ansible.builtin.systemd_service:
+- name: Ensure beegfs-client service is running & enabled
+  ansible.builtin.systemd:
     name: beegfs-client
     state: started
     enabled: true
@@ -67,7 +85,7 @@
     state: directory
     owner: almalinux
 
-- name: Create home directory sym-link
+- name: Create home directory symlink
   ansible.builtin.file:
     src: /beegfs/almalinux
     dest: "{{ beegfs_usr_dir }}"

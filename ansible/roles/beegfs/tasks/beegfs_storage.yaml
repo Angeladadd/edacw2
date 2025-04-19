@@ -2,27 +2,41 @@
   ansible.builtin.file:
     path: /home/almalinux/data/beegfs_data
     state: absent
-- name: Create target location
+
+- name: Ensure target directory exists
   ansible.builtin.file:
     path: /home/almalinux/data/beegfs_data/target
     state: directory
-- name: Configure client
+
+- name: Check if target directory is empty
+  ansible.builtin.find:
+    paths: /home/almalinux/data/beegfs_data/target
+    file_type: any
+    hidden: true
+    recurse: no
+  register: target_contents
+
+- name: Configure client storage (only if uninitialized)
   ansible.builtin.command:
     cmd: /opt/beegfs/sbin/beegfs-setup-storage -p /home/almalinux/data/beegfs_data/target -m {{ beegfs_host }}
-- name: Auth file
+  when: target_contents.matched == 0
+
+- name: Copy auth file
   ansible.builtin.copy:
     src: ./.generated/connauthfile
     dest: /etc/beegfs/connauthfile
     owner: root
     group: root
-    mode: 400
-- name: fix storage conf
+    mode: '0400'
+
+- name: Ensure connAuthFile is set in storage config
   ansible.builtin.replace:
     path: /etc/beegfs/beegfs-storage.conf
-    regexp: 'connAuthFile[ \t]+='
+    regexp: '^connAuthFile\s*=.*'
     replace: 'connAuthFile=/etc/beegfs/connauthfile'
-- name: start storage
-  ansible.builtin.systemd_service:
+
+- name: Ensure beegfs-storage service is started & enabled
+  ansible.builtin.systemd:
     name: beegfs-storage
     state: started
     enabled: true
