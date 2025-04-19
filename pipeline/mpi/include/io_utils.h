@@ -5,30 +5,33 @@
 #include <iostream>
 #include <curl/curl.h>
 #include <opencv2/opencv.hpp>
+#include <fmt/core.h>
+#include <fmt/ranges.h> 
+#include <unistd.h>
 
 using namespace std;
 
 // Function to extract image URLs from a TSV file
-vector<string> get_image_urls_from_tsv(const string &filename) {
-    vector<string> urls;
+vector<string> get_image_path_from_tsv(const string &filename) {
+    vector<string> paths;
     ifstream fin(filename);
     string line;
     // Extract each line from the TSV file
     while (getline(fin, line)) {
         size_t tab_pos = line.find('\t');
-        string url;
+        string path;
         if (tab_pos != string::npos) {
-            url = line.substr(0, tab_pos);
+            path = line.substr(0, tab_pos);
         } else {
-            url = line;
+            path = line;
         }
         // clean up URL
-        url.erase(url.find_last_not_of(" \t\n\r") + 1);
-        url.erase(0, url.find_first_not_of(" \t\n\r"));
+        path.erase(path.find_last_not_of(" \t\n\r") + 1);
+        path.erase(0, path.find_first_not_of(" \t\n\r"));
         
-        urls.push_back(url);
+        paths.push_back(path);
     }
-    return urls;
+    return paths;
 }
 
 static size_t WriteToVector(void* contents, size_t size, size_t nmemb, void* userp) {
@@ -43,29 +46,65 @@ bool download_to_memory(const std::string& url, std::vector<unsigned char>& out)
     CURL* curl = curl_easy_init();
     if (!curl) return false;
 
+    long http_code = 0;
+    out.clear();
+
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteToVector);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &out);
     curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 30L);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 120L);
+    curl_easy_setopt(curl, CURLOPT_HEADER, 0L);
 
     CURLcode res = curl_easy_perform(curl);
+    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
     if (res != CURLE_OK) {
         cerr << "curl_easy_perform() failed: " << curl_easy_strerror(res) << "\n";
     }
 
+    if (http_code == 429) {
+        cerr << "HTTP 429 Error: Too Many Requests" << endl;
+        curl_easy_cleanup(curl);
+        return false;
+    }
+
+    if (!out.empty()) {
+        string content(out.begin(), out.end());
+        if (content.find("<h1>429 Too Many Requests</h1>") != string::npos) {
+            cerr << "Found 429 error in response body" << endl;
+            curl_easy_cleanup(curl);
+            return false;
+        }
+    }
+
     curl_easy_cleanup(curl);
-    return res == CURLE_OK;
+    return http_code >= 200 && http_code < 300;
+}
+
+bool download_to_memory_with_retry(const std::string& url, std::vector<unsigned char>& out) {
+    int max_retries = 3;
+    int retry_delay = 10; // 初始延迟10秒
+
+    for (int i = 0; i < max_retries; ++i) {
+        if (download_to_memory(url, out)) return true;
+        sleep(retry_delay);
+        retry_delay *= 2; // 指数退避
+    }
+    cerr << "Failed to download after retried" <<endl;
+    return false;
 }
 
 
 // Download image from URL and covert to OpenCV Mat
 bool download_image(const std::string& url, cv::Mat& image) {
     std::vector<uchar> buffer;
-    if (!download_to_memory(url, buffer)) {
+    if (!download_to_memory_with_retry(url, buffer)) {
         return false;
     }
+    cout << "decoding image"<< endl;
+    fmt::print("image {}", buffer);
     image = cv::imdecode(buffer, cv::IMREAD_COLOR);
+    // fmt::print("decoded image: {}", image);
     return !image.empty();
 }
 

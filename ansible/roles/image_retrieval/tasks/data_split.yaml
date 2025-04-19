@@ -4,22 +4,19 @@
     state: directory
     mode: '0755'
 
-- name: Download test_image_urls.tsv
-  ansible.builtin.get_url:
-    url: https://docs.google.com/uc?export=download&id=1rkvIXfCWj4j_U5bWjfcn4sPAWIsEuCVo
-    dest: /home/almalinux/test_image_urls.tsv
-
-- name: Upload local file to BeeGFS
-  ansible.builtin.shell: "cp /home/almalinux/test_image_urls.tsv {{ beegfs_usr_dir }}/"
-
 - name: Ensure shards directory exists
   file:
     path: "{{ beegfs_usr_dir }}/shards"
     state: directory
     mode: '0755'
 
+- name: Generate raw image list
+  ansible.builtin.shell:
+    cmd: "find {{ beegfs_usr_dir }}/images -name '*.JPEG' > {{ beegfs_usr_dir }}/all_images.tsv"
+    creates: "{{ beegfs_usr_dir }}/all_images.tsv"
+
 - name: Count lines in TSV (head node only)
-  ansible.builtin.command: wc -l {{ beegfs_usr_dir }}/test_image_urls.tsv
+  ansible.builtin.command: wc -l {{ beegfs_usr_dir }}/all_images.tsv
   register: wc_lines
   changed_when: false
   run_once: true
@@ -50,18 +47,8 @@
 - name: Split big TSV into {{ total_shards }} chunks (head node only)
   ansible.builtin.shell: |
     split -d -l {{ per_shard_lines }} \
-          {{ beegfs_usr_dir }}/test_image_urls.tsv \
+          {{ beegfs_usr_dir }}/all_images.tsv \
           {{ beegfs_usr_dir }}/shards/chunk_
   args:
     creates: "{{ beegfs_usr_dir }}/shards/chunk_00"
   run_once: true
-
-
-# - name: Configure stripe pattern on the uploaded file
-#   command: "beegfs-ctl --setpattern {{ image_urls_dir }} --stripesize=1048576"
-#   register: stripe_result
-#   changed_when: stripe_result.rc == 0
-
-# - name: Display stripe configuration result
-#   debug:
-#     msg: "{{ stripe_result.stdout }}"

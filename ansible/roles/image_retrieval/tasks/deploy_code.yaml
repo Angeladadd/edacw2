@@ -3,3 +3,8 @@
     src: /home/almalinux/edacw2/pipeline
     dest: /home/almalinux/
     mode: push
+
+- name: Build code
+  community.general.make:
+    chdir: /home/almalinux/pipeline/mpi
+    target: all

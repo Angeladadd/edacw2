@@ -1,0 +1,57 @@
+---
+- name: Download and process ImageNet100 dataset
+  hosts: workernode1
+  become: yes
+  
+  tasks:
+    - name: Create temporary download directory
+      ansible.builtin.file:
+        path: /tmp/imagenet100
+        state: directory
+        mode: '0755'
+
+    - name: Download dataset
+      ansible.builtin.get_url:
+        url: https://www.kaggle.com/api/v1/datasets/download/ambityga/imagenet100
+        dest: /tmp/imagenet100/imagenet100.zip
+
+    - name: Check extracted dataset exists
+      ansible.builtin.stat:
+        path: /tmp/imagenet100
+      register: dataset_stat
+
+    - name: Extract dataset
+      ansible.builtin.unarchive:
+        src: /tmp/imagenet100/imagenet100.zip
+        dest: /tmp/imagenet100
+        remote_src: yes
+        extra_opts:
+          - -o  # Overwrite existing files
+      when: dataset_stat.stat.exists == false
+
+    - name: Create target image directory
+      ansible.builtin.file:
+        path: "{{ beegfs_usr_dir }}/images"
+        state: directory
+        mode: '0755'
+        owner: almalinux
+        group: almalinux
+
+    - name: Fast one‑way sync of JPEGs to BeeGFS
+      ansible.posix.synchronize:
+        src:  /tmp/imagenet100/
+        dest: "{{ beegfs_usr_dir }}/images/"
+        recursive: yes
+        rsync_opts:
+          - "--include=*.JPEG"
+          - "--exclude=*"
+          - "--whole-file"
+          - "--no-compress"
+          - "--remove-source-files"
+          - "--chown=almalinux:almalinux"
+      delegate_to: "{{ inventory_hostname }}"
+
+    - name: Clean up temporary files (optional)
+      ansible.builtin.file:
+        path: /tmp/imagenet100
+        state: absent
