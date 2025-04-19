@@ -80,6 +80,8 @@ resource "harvester_virtualmachine" "hostvm" {
     condenser_ingress_node_port = 9100
     condenser_ingress_grafana_hostname = "${var.username}-grafana"
     condenser_ingress_grafana_port = 3000
+    condenser_ingress_webserver_hostname = "${var.username}-web"
+    condenser_ingress_webserver_port = 8001
   }
 
   cloudinit {

@@ -1,0 +1,13 @@
+[Unit]
+Description=Simple Flask Application
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory={{ flask_app_dir }}
+ExecStart=/usr/bin/python3 {{ flask_app_dir }}/{{ flask_app_file }}
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

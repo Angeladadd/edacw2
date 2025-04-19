@@ -1,0 +1,6 @@
+- name: Start Flask server to show image
+  hosts: loginnode
+  become: true
+  become_user: root
+  roles:
+    - webserver

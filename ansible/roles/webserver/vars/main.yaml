@@ -1,0 +1,5 @@
+---
+flask_app_dir: /opt/flask_app
+flask_app_file: app.py
+service_name: flask_app
+flask_port: 8001

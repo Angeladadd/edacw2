@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+import os
+from flask import Flask, send_from_directory
+app = Flask(__name__)
+
+# Path to your BeeGFS-mounted images
+IMAGE_DIR = '{{ beegfs_usr_dir }}/images'
+
+@app.route('/')
+def gallery():
+    # List only files in the directory
+    images = sorted([f for f in os.listdir(IMAGE_DIR) if os.path.isfile(os.path.join(IMAGE_DIR, f))])
+    # Build a simple HTML gallery
+    html = '<html><body>'
+    for img in images:
+        html += (
+            f'<div style="display:inline-block;margin:10px;text-align:center;">'
+            f'<a href="/{img}"><img src="/{img}" alt="{img}" style="max-width:200px;"/></a>'
+            f'<p>{img}</p></div>'
+        )
+    html += '</body></html>'
+    return html
+
+@app.route('/images/<path:filename>')
+def image(filename):
+    # Serve each image file from BeeGFS mount
+    return send_from_directory(IMAGE_DIR, filename)
+
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port={{ flask_port }})

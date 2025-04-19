@@ -1,0 +1,50 @@
+- name: Ensure EPEL repository is available
+  yum:
+    name: epel-release
+    state: present
+
+- name: Install Python 3 and pip
+  yum:
+    name:
+      - python3
+      - python3-pip
+    state: present
+
+- name: Create Flask application directory
+  file:
+    path: "{{ flask_app_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Deploy Flask application from template
+  template:
+    src: files/app.py.j2
+    dest: "{{ flask_app_dir }}/{{ flask_app_file }}"
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Install Flask via pip3
+  pip:
+    name: flask
+    executable: pip3
+
+- name: Create systemd unit for Flask app
+  template:
+    src: files/flask_app.service.j2
+    dest: /etc/systemd/system/{{ service_name }}.service
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Reload systemd to pick up new service
+  systemd:
+    daemon_reload: yes
+
+- name: Enable and start the Flask service
+  systemd:
+    name: "{{ service_name }}"
+    state: started
+    enabled: yes
