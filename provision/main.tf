@@ -136,10 +136,19 @@ resource "harvester_virtualmachine" "workervm" {
     auto_delete = true
   }
 
-  tags = {
-    condenser_ingress_isEnabled = true
-    condenser_ingress_isAllowed = true
-  }
+  tags = merge(
+    {
+      condenser_ingress_isEnabled = true
+      condenser_ingress_isAllowed = true
+    },
+    # only when count.index == 0 add this extra map; otherwise merge in an empty map
+    count.index == 0
+      ? { 
+        condenser_ingress_neo_hostname = "${var.username}-neo"
+        condenser_ingress_neo_port = 7474
+      }
+      : {}
+  )
 
   cloudinit {
     user_data_secret_name = harvester_cloudinit_secret.cloud-config.name
