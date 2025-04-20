@@ -36,7 +36,7 @@
    git clone git@github.com:Angeladadd/edacw2.git
    ```
 
-5. Run ansible scripts to install dependencies and configure environments on hosts(localhost) and workers
+3. Run ansible scripts to install dependencies and configure environments on hosts(localhost) and workers
     ```sh
     cd ~/edacw2/ansible
     # copy the inventory files
@@ -51,6 +51,17 @@
     ansible-playbook -i hosts.ini install.yaml
     ```
 
-### Image Retrival 
+### Image Retrieval 
 
-Dataset: https://www.kaggle.com/datasets/ambityga/imagenet100
+1. Download dataset: https://www.kaggle.com/datasets/ambityga/imagenet100 by running
+   ```sh
+   ansible-playbook -i hosts.ini imagenet100.yaml
+   ```
+
+2. Install dependencies, deploy code and submit slurm jobs for image retrieval pipeline
+   ```sh
+   ansible-playbook -i hosts.ini image_retrieval.yaml
+   ```
+
+3. Check result
+
