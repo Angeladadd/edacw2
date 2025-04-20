@@ -53,4 +53,4 @@
 
 ### Image Retrival 
 
-Dataset: https://github.com/cvdfoundation/open-images-dataset?tab=readme-ov-file#download-full-dataset-with-google-storage-transfer
+Dataset: https://www.kaggle.com/datasets/ambityga/imagenet100
