@@ -1,0 +1,11 @@
+- name: Submit Slurm job
+  ansible.builtin.shell: sh submit.sh
+  args:
+    chdir: /home/almalinux/pipeline/
+  register: slurm_job_output
+
+- name: Display Slurm job output
+  debug:
+    var: slurm_job_output.stdout_lines
+  when: slurm_job_output is defined and slurm_job_output.stdout_lines is not none
+  ignore_errors: true

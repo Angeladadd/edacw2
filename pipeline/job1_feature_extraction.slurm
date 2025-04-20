@@ -1,10 +1,10 @@
 #!/bin/bash
 #SBATCH --job-name=feature_extraction
-#SBATCH --array=0-15%4        # run up to 4 at once
+#SBATCH --array=0-31%4        # run up to 4 at once
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=3
-#SBATCH --time=01:00:00
+#SBATCH --time=04:00:00
 #SBATCH --output=feat_%j.out
 #SBATCH --error=feat_%j.err
 
@@ -13,4 +13,4 @@ IDX=$(printf "%02d" $SLURM_ARRAY_TASK_ID)
 shardFile=${SHARD_DIR}/chunk_${IDX}
 
 export OMP_NUM_THREADS=3
-./feature_extraction $shardFile 0
+./feature_extraction $shardFile 64

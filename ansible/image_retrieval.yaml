@@ -1,17 +1,9 @@
-- name: Image Retrival Environment
-  hosts: login:workers
-  become: true
-  become_user: root
-  roles:
-    - image_retrieval
-
-- name: Deploy code
-  hosts: workers
-  tasks:
-    - name: Deploy pipeline code
-      include_role:
-        name: image_retrieval
-        tasks_from: deploy_code.yaml
+# - name: Image Retrival Environment
+#   hosts: login:workers
+#   become: true
+#   become_user: root
+#   roles:
+#     - image_retrieval
 
 - name: Upload data
   hosts: workernode1
@@ -28,3 +20,20 @@
       include_role:
         name: image_retrieval
         tasks_from: deploy_model.yaml
+
+- name: Deploy code
+  hosts: workers
+  tasks:
+    - name: Deploy pipeline code
+      include_role:
+        name: image_retrieval
+        tasks_from: deploy_code.yaml
+
+
+- name: Start jobs
+  hosts: workernode1
+  tasks:
+    - name: Start Slurm jobs
+      include_role:
+        name: image_retrieval
+        tasks_from: start_jobs.yaml

@@ -11,7 +11,9 @@
     url: https://huggingface.co/Qdrant/resnet50-onnx/resolve/main/model.onnx
     dest: /tmp/model.onnx
     checksum: sha256:4f0558b775c85b568012f7174cadda33fb4b4e5a253ce17e5d839f123e0bc7e6
+    force: no
 
 - name: Move model file to beegfs directory
-  ansible.builtin.shell:
-    cmd: mv /tmp/model.onnx {{ beegfs_usr_dir }}/models/model.onnx
+  ansible.builtin.command: mv /tmp/model.onnx {{ beegfs_usr_dir }}/models/model.onnx
+  args:
+    creates: "{{ beegfs_usr_dir }}/models/model.onnx"

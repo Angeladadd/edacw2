@@ -16,15 +16,16 @@
     creates: "{{ beegfs_usr_dir }}/all_images.tsv"
 
 - name: Count lines in TSV (head node only)
-  ansible.builtin.command: wc -l {{ beegfs_usr_dir }}/all_images.tsv
+  ansible.builtin.command:
+    cmd: wc -l {{ beegfs_usr_dir }}/all_images.tsv
   register: wc_lines
   changed_when: false
   run_once: true
 
-- name: Compute total_shards and per_shard_lines
+- name: Compute total_lines and total_shards
   ansible.builtin.set_fact:
     total_lines: "{{ wc_lines.stdout.split()[0] | int }}"
-    total_shards: "{{ (mpi_ranks|int) * (shards_per_rank|int) }}"
+    total_shards: "{{ (mpi_ranks | int) * (shards_per_rank | int) }}"
   run_once: true
 
 - name: Display total_lines and total_shards
@@ -32,9 +33,9 @@
     msg: "Total lines: {{ total_lines }}, Total shards: {{ total_shards }}"
 
 - name: Compute per_shard_lines
-  set_fact:
+  ansible.builtin.set_fact:
     per_shard_lines: >-
-      {{ 
+      {{
         (
           (total_lines | int)
           + (total_shards | int)
@@ -44,11 +45,13 @@
       }}
   run_once: true
 
-- name: Split big TSV into {{ total_shards }} chunks (head node only)
+- name: Split TSV into {{ total_shards }} chunks if needed (head node only)
   ansible.builtin.shell: |
     split -d -l {{ per_shard_lines }} \
-          {{ beegfs_usr_dir }}/all_images.tsv \
-          {{ beegfs_usr_dir }}/shards/chunk_
+      {{ beegfs_usr_dir }}/all_images.tsv \
+      {{ beegfs_usr_dir }}/shards/chunk_
+    # marker to detect “this exact shard‐size has been run”
+    touch {{ beegfs_usr_dir }}/shards/.split_{{ per_shard_lines }}.done
   args:
-    creates: "{{ beegfs_usr_dir }}/shards/chunk_00"
+    creates: "{{ beegfs_usr_dir }}/shards/.split_{{ per_shard_lines }}.done"
   run_once: true
