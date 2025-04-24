@@ -1,138 +1,369 @@
 #include <mpi.h>
-#include <fstream>
-#include <sstream>
 #include <iostream>
+#include <fstream>
 #include <vector>
 #include <string>
-#include <cmath>
-#include <queue>
-#include <unordered_map>
+#include <sstream>
 #include <algorithm>
+#include <queue>
+#include <cmath>
+#include <limits>
 #include <filesystem>
+#include <chrono>
 #include <numeric>
-#include <cstdlib>
-#include <fmt/core.h>
+
+#include <prometheus/exposer.h>
+#include <prometheus/registry.h>
+#include <prometheus/counter.h>
+#include <prometheus/gauge.h>
+
 #include "cluster_env.h"
 #include "io_utils.h"
 #include "logging.h"
 
-#pragma pack(push,1)
-struct SimRec { int q_idx, n_idx; float sim; };
-#pragma pack(pop)
+using namespace std;
+using namespace prometheus;
+using namespace std::chrono;
 
-int owner_of(int idx, int N, int size) {
-    int base = N / size, rem = N % size;
-    if (idx < (base+1)*rem) return idx/(base+1);
-    return (idx - (base+1)*rem)/base + rem;
-}
+typedef pair<string, vector<float>> FeaturePair;
+struct SimRec
+{
+    string q_path, n_path;
+    float sim;
+};
 
-int main(int argc, char* argv[]) {
+const int MAX_PATH_SIZE = 256;
+
+class SimilarityRetrieval
+{
+    // Prometheus metrics
+    Counter *collected_features_;
+    Counter *computed_similarities_;
+    Gauge *total_time_;
+    Gauge *send_time_;
+    Gauge *receive_time_;
+    Gauge *local_retrieval_time_;
+    Gauge *global_retrieval_time_;
+    Gauge *write_time_;
+
+public:
+    SimilarityRetrieval(std::shared_ptr<Registry> registry, int rank = 0)
+    {
+        std::vector<std::pair<std::string, Gauge **>> gauges = {
+            {"send_time", &send_time_},
+            {"receive_time", &receive_time_},
+            {"local_retrieval_time", &local_retrieval_time_},
+            {"global_retrieval_time", &global_retrieval_time_},
+            {"total_time", &total_time_},
+            {"write_time", &write_time_}};
+        for (const auto &[name, gauge_ptr] : gauges)
+        {
+            auto &fam = prometheus::BuildGauge()
+                            .Name(name)
+                            .Help("Timing metric: " + name)
+                            .Register(*registry);
+            *gauge_ptr = &fam.Add({{"rank", std::to_string(rank)}});
+        }
+        std::vector<std::pair<std::string, Counter **>> counters = {
+            {"collected_features", &collected_features_},
+            {"computed_similarities", &computed_similarities_}};
+        for (const auto &[name, counter_ptr] : counters)
+        {
+            auto &fam = prometheus::BuildCounter()
+                            .Name(name)
+                            .Help("Count metric: " + name)
+                            .Register(*registry);
+            *counter_ptr = &fam.Add({{"rank", std::to_string(rank)}});
+        }
+    }
+
+    // Calculate cosine similarity between two vectors
+    float cosine_sim(const vector<float> &a, const vector<float> &b)
+    {
+        return std::inner_product(a.begin(), a.end(), b.begin(), 0.0f);
+    }
+
+    // Compute top-K features based on cosine similarity
+    vector<pair<string, float>> compute_top_k(const vector<FeaturePair> &features,
+                                              const vector<float> &g_feat,
+                                              int K)
+    {
+        LOG_I("Computing top-K features");
+        auto start = high_resolution_clock::now();
+        priority_queue<pair<float, string>> pq;
+        for (const auto &[path, feat] : features)
+        {
+            float sim = cosine_sim(feat, g_feat);
+            pq.push({sim, path});
+            if (pq.size() > K)
+                pq.pop();
+        }
+
+        vector<pair<string, float>> top_k;
+        while (!pq.empty())
+        {
+            std::pair<std::string, float> converted_pair(pq.top().second, pq.top().first);
+            top_k.push_back(converted_pair);
+            pq.pop();
+        }
+        reverse(top_k.begin(), top_k.end());
+        local_retrieval_time_->Set(duration_cast<milliseconds>(high_resolution_clock::now() - start).count());
+        LOG_I("Computed top-K features");
+        return top_k;
+    }
+
+    // Functions that handle sending and receiving datastructures
+    void send_features(int rank, const vector<FeaturePair> &features)
+    {
+        LOG_I("Sending features to rank {}", rank);
+        auto start = high_resolution_clock::now();
+        int num_feat = features.size();
+        MPI_Send(&num_feat, 1, MPI_INT, rank, 0, MPI_COMM_WORLD);
+        for (const auto &[path, feat] : features)
+        {
+            MPI_Send(path.c_str(), path.size() + 1, MPI_CHAR, rank, 0, MPI_COMM_WORLD);
+            MPI_Send(feat.data(), feat.size(), MPI_FLOAT, rank, 0, MPI_COMM_WORLD);
+        }
+        send_time_->Set(duration_cast<milliseconds>(high_resolution_clock::now() - start).count());
+        LOG_I("Sent {} features to rank {}", num_feat, rank);
+    }
+
+    vector<FeaturePair> receive_features(int rank, int feature_dim)
+    {
+        LOG_I("Receiving features from rank {}", rank);
+        auto start = high_resolution_clock::now();
+        int num_feat;
+        MPI_Recv(&num_feat, 1, MPI_INT, rank, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+        vector<FeaturePair> features(num_feat);
+        for (int i = 0; i < num_feat; ++i)
+        {
+            char url[MAX_PATH_SIZE];
+            MPI_Recv(url, MAX_PATH_SIZE, MPI_CHAR, rank, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+            vector<float> feat(feature_dim);
+            MPI_Recv(feat.data(), feat.size(), MPI_FLOAT, rank, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+            features[i] = {string(url), feat};
+        }
+        receive_time_->Set(duration_cast<milliseconds>(high_resolution_clock::now() - start).count());
+        LOG_I("Received {} features from rank {}", num_feat, rank);
+        return features;
+    }
+
+    void send_similarity(int rank, const vector<pair<string, float>> &similarities)
+    {
+        LOG_I("Sending similarities to rank {}", rank);
+        int num_sim = similarities.size();
+        MPI_Send(&num_sim, 1, MPI_INT, rank, 0, MPI_COMM_WORLD);
+        for (const auto &[path, sim] : similarities)
+        {
+            MPI_Send(path.c_str(), path.size() + 1, MPI_CHAR, rank, 0, MPI_COMM_WORLD);
+            MPI_Send(&sim, 1, MPI_FLOAT, rank, 0, MPI_COMM_WORLD);
+        }
+        LOG_I("Sent {} similarities to rank {}", num_sim, rank);
+    }
+
+    vector<pair<string, float>> receive_similarity(int rank)
+    {
+        LOG_I("Receiving similarities from rank {}", rank);
+        int num_sim;
+        MPI_Recv(&num_sim, 1, MPI_INT, rank, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+        vector<pair<string, float>> similarities(num_sim);
+        for (int i = 0; i < num_sim; ++i)
+        {
+            char url[MAX_PATH_SIZE];
+            MPI_Recv(url, MAX_PATH_SIZE, MPI_CHAR, rank, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+            float sim;
+            MPI_Recv(&sim, 1, MPI_FLOAT, rank, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+            similarities[i] = {string(url), sim};
+        }
+        LOG_I("Received {} similarities from rank {}", num_sim, rank);
+        return similarities;
+    }
+
+    void write_similarity(const vector<SimRec> &similarities, int rank,
+                          const string &similarityDir)
+    {
+        LOG_I("Writing similarities to disk");
+        auto start = high_resolution_clock::now();
+        std::ofstream out(fmt::format("{}/similarity_{}.tsv", similarityDir, rank));
+        for (const auto &[path, rank, sim] : similarities)
+        {
+            out << path << '\t' << rank << '\t' << sim << '\n';
+        }
+        out.close();
+        write_time_->Set(duration_cast<milliseconds>(high_resolution_clock::now() - start).count());
+        LOG_I("Wrote {} similarities to disk {}", similarities.size(), similarityDir);
+    }
+
+    void similarity_retrieval(int K, int D, const string &featuresDir,
+                              const string &similarityDir, int rank, int size)
+    {
+        auto start = high_resolution_clock::now();
+        // Validate shards
+        auto shards = list_feature_shards(featuresDir);
+        if (shards.empty())
+        {
+            LOG_E("No feature shards found in the specified directory.");
+            MPI_Abort(MPI_COMM_WORLD, 1);
+        }
+        LOG_I("Rank {}: Found {} feature shards.", rank, shards.size());
+
+        // Distribute shards to all processes
+        auto local_shards = allocate_tasks(shards.size(), rank, size);
+        if (local_shards.empty())
+        {
+            LOG_E("Rank {}: No shards allocated", rank);
+            MPI_Abort(MPI_COMM_WORLD, 1);
+        }
+
+        // 1. Load local features and calculate norms
+        vector<FeaturePair> local_features;
+        for (auto &shard : local_shards)
+        {
+            if (shard < 0 || shard >= shards.size())
+            {
+                LOG_E("Rank {}: Invalid shard index {}", rank, shard);
+                MPI_Abort(MPI_COMM_WORLD, 1);
+            }
+            auto features = load_feature_file(shards[shard], D);
+            local_features.insert(local_features.end(), features.begin(), features.end());
+            collected_features_->Increment(features.size());
+            LOG_I("Rank {}: Loaded {} features from shard {}", rank, features.size(), shards[shard]);
+        }
+
+        // 2. Collect global features to distribute
+        vector<FeaturePair> global_features;
+        if (rank == 0)
+        {
+            global_features.insert(global_features.end(), local_features.begin(), local_features.end());
+            for (int src = 1; src < size; ++src)
+            {
+                auto features = receive_features(src, D);
+                global_features.insert(global_features.end(), features.begin(), features.end());
+            }
+            LOG_I("Rank {}: Collected {} global features", rank, global_features.size());
+        }
+        else
+        {
+            send_features(0, local_features);
+            LOG_I("Rank {}: Sent {} local features to rank 0", rank, local_features.size());
+        }
+        MPI_Barrier(MPI_COMM_WORLD);
+
+        // 3. Distribute global features to all ranks to compute similarity
+        LOG_I("Rank {}: Distributing global features", rank);
+        int total_g = (int)global_features.size();
+        MPI_Bcast(&total_g, 1, MPI_INT, 0, MPI_COMM_WORLD);
+        vector<SimRec> agg;
+        for (int gidx = 0; gidx < total_g; ++gidx)
+        {
+            vector<float> g_feat(D);
+            string g_path;
+            if (rank == 0)
+            {
+                g_path = global_features[gidx].first;
+                std::copy(global_features[gidx].second.begin(),
+                          global_features[gidx].second.end(),
+                          g_feat.begin());
+            }
+            MPI_Bcast(g_feat.data(), D, MPI_FLOAT, 0, MPI_COMM_WORLD);
+            auto start = high_resolution_clock::now();
+            // Compute local top-K features
+            auto top_k = compute_top_k(local_features, g_feat, K);
+            if (rank == 0)
+            {
+                for (int i = 1; i < size; ++i)
+                {
+                    auto local_top_k = receive_similarity(i);
+                    top_k.insert(top_k.end(), local_top_k.begin(), local_top_k.end());
+                }
+                sort(top_k.begin(), top_k.end(), [](const auto &a, const auto &b)
+                     { return a.second > b.second; });
+                if (top_k.size() > K)
+                {
+                    top_k.resize(K);
+                }
+                computed_similarities_->Increment(top_k.size());
+                global_retrieval_time_->Set(duration_cast<milliseconds>(high_resolution_clock::now() - start).count());
+                for (const auto &[path, sim] : top_k)
+                {
+                    agg.push_back(SimRec{g_path, path, sim});
+                }
+                LOG_I("Rank {}: Computed {} similarities for global feature {}", rank, top_k.size(), g_path);
+            }
+            else
+            {
+                send_similarity(0, top_k);
+                LOG_I("Rank {}: Sent {} local top-K features to rank 0", rank, top_k.size());
+            }
+            LOG_I("Rank {}: Computed {} similarities", rank, agg.size());
+        }
+
+        MPI_Barrier(MPI_COMM_WORLD);
+
+        // 4. Write the aggregated similarities to disk
+        if (rank == 0)
+        {
+            write_similarity(agg, rank, similarityDir);
+        }
+
+        total_time_->Set(duration_cast<milliseconds>(high_resolution_clock::now() - start).count());
+    }
+};
+
+int main(int argc, char **argv)
+{
     auto env = ClusterEnv::init();
     int rank = env.rank, size = env.size;
-    LOG_I("Rank {}: [1] MPI initialized. World size: {}.", rank, size);
 
-    if (argc < 3) {
-        if (rank==0) LOG_E("Usage: %s <features_dir> <similarity_dir> <K>", argv[0]);
-        MPI_Finalize(); return 1;
+    // Process command-line arguments
+    int K, D;
+    string similarityDir;
+    vector<std::filesystem::path> shards;
+
+    LOG_I("Rank {}: Starting similarity retrieval job.", rank);
+    if (argc < 5)
+    {
+        LOG_E("Usage: {} <K> <D> <featuresDir> <similarityDir>", argv[0]);
+        MPI_Abort(MPI_COMM_WORLD, 1);
     }
-    std::string featuresDir = argv[1], similarityDir = argv[2];
-    int K = (argc>=4?std::stoi(argv[3]):10);
-    LOG_I("Rank {}: [2] featuresDir='{}', similarityDir='{}', K={}.",
-          rank, featuresDir.c_str(), similarityDir.c_str(), K);
+    K = atoi(argv[1]);
+    D = atoi(argv[2]);
+    string featuresDir = argv[3];
+    similarityDir = argv[4];
+
     std::filesystem::create_directories(similarityDir);
 
-    // Stage 3: load shards list & local subset
-    auto shards = list_feature_shards(featuresDir);
-    if (shards.empty()) { LOG_E("Task %d: [3] No feature shards found.", rank); MPI_Finalize(); return 1; }
-    auto shard_ids = allocate_tasks((int)shards.size(), rank, size);
-    std::vector<std::string> urls;
-    std::vector<std::vector<float>> feats;
-    for (int sid: shard_ids) {
-        LOG_I("Rank {}: [3] Loading shard '{}'.", rank, shards[sid].c_str());
-        load_feature_file(shards[sid], urls, feats);
-    }
-    int N = (int)urls.size();
-    if (!N) { LOG_E("Rank {}: [3] No features loaded.", rank); MPI_Finalize(); return 1; }
-    LOG_I("Rank {}: [3] Loaded {} feature vectors.", rank, N);
-
-    // Stage 4: normalize
-    LOG_I("Rank {}: [4] Normalizing.", rank);
-    for (auto &v:feats) {
-        float n = std::inner_product(v.begin(),v.end(),v.begin(),0.0f); n=std::sqrt(n);
-        if (n>0) for(auto &x:v) x/=n;
-    }
-    LOG_I("Rank {}: [4] Normalization complete.", rank);
-
-    // Stage 5: tasks q_idx partition
-    auto tasks = allocate_tasks(N, rank, size);
-    LOG_I("Rank {}: [5] {} queries assigned.", rank, tasks.size());
-
-    // 6: MPI_SimRec type
-    MPI_Datatype MPI_SimRec;
+    // Validate K and D
+    if (K <= 0 || D <= 0)
     {
-        int blens[3] = {1,1,1};
-        MPI_Aint disp[3] = {offsetof(SimRec,q_idx), offsetof(SimRec,n_idx), offsetof(SimRec,sim)};
-        MPI_Datatype types[3] = {MPI_INT, MPI_INT, MPI_FLOAT};
-        MPI_Type_create_struct(3, blens, disp, types, &MPI_SimRec);
-        MPI_Type_commit(&MPI_SimRec);
+        LOG_E("Invalid K or D value. K and D must be positive integers.");
+        MPI_Abort(MPI_COMM_WORLD, 1);
     }
-    LOG_I("Rank {}: [6] MPI_SimRec datatype created.", rank);
 
-    // 7: Compute local top-K
-    LOG_I("Rank {}: [7] Computing local top-{}.", rank, K);
-    std::vector<SimRec> local;
-    local.reserve(tasks.size() * K);
-    for (int idx : tasks) {
-        auto cmp = [](auto const &a, auto const &b) { return a.sim > b.sim; };
-        std::priority_queue<SimRec, std::vector<SimRec>, decltype(cmp)> pq(cmp);
-        for (int j = 0; j < N; ++j) {
-            if (j == idx) continue;
-            float s = std::inner_product(feats[idx].begin(), feats[idx].end(), feats[j].begin(), 0.0f);
-            if ((int)pq.size() < K) pq.push({idx, j, s});
-            else if (s > pq.top().sim) { pq.pop(); pq.push({idx, j, s}); }
-        }
-        std::vector<SimRec> tmp;
-        while (!pq.empty()) { tmp.push_back(pq.top()); pq.pop(); }
-        std::sort(tmp.begin(), tmp.end(), [](auto const &a, auto const &b) { return a.sim > b.sim; });
-        for (auto &r : tmp) local.push_back(r);
+    // Validate featuresDir and similarityDir
+    if (featuresDir.empty() || similarityDir.empty())
+    {
+        LOG_E("Invalid directory paths. Please provide valid paths for features and similarity directories.");
+        MPI_Abort(MPI_COMM_WORLD, 1);
     }
-    LOG_I("Rank {}: [7] Local computed ({}).", rank, local.size());
 
-    // 8: Exchange
-    LOG_I("Rank {}: [8] Exchanging results.", rank);
-    std::vector<std::vector<SimRec>> sendbuf(size);
-    for (auto &r : local) sendbuf[owner_of(r.q_idx,N,size)].push_back(r);
-    std::vector<int> sendcounts(size), sdispls(size);
-    int scum = 0;
-    for (int i = 0; i < size; ++i) { sendcounts[i] = sendbuf[i].size(); sdispls[i] = scum; scum += sendbuf[i].size(); }
-    std::vector<SimRec> sendflat; sendflat.reserve(scum);
-    for (auto &v : sendbuf) sendflat.insert(sendflat.end(), v.begin(), v.end());
-    std::vector<int> recvcounts(size), rdispls(size);
-    MPI_Alltoall(sendcounts.data(),1,MPI_INT, recvcounts.data(),1,MPI_INT, MPI_COMM_WORLD);
-    int rsum=0; for (int i=0;i<size;++i){rdispls[i]=rsum; rsum+=recvcounts[i];}
-    std::vector<SimRec> recvflat(rsum);
-    MPI_Alltoallv(sendflat.data(),sendcounts.data(),sdispls.data(),MPI_SimRec,
-                  recvflat.data(),recvcounts.data(),rdispls.data(),MPI_SimRec,
-                  MPI_COMM_WORLD);
-    LOG_I("Rank {}: [8] Received {}.", rank, rsum);
-
-    // 9: Merge & write
-    LOG_I("Rank {}: [9] Merging & writing.", rank);
-    std::unordered_map<int,std::vector<SimRec>> agg;
-    agg.reserve(rsum);
-    for (auto &r : recvflat) agg[r.q_idx].push_back(r);
-    std::ofstream out(fmt::format("{}/similarity_{}.tsv", similarityDir, rank));
-    for (int idx : tasks) {
-        auto &v = agg[idx];
-        std::sort(v.begin(), v.end(), [](auto const &a, auto const &b){return a.sim>b.sim;});
-        int rr=1;
-        for (int i=0;i<(int)v.size()&&i<K;++i)
-            out<<urls[idx]<<'\t'<<urls[v[i].n_idx]<<'\t'<<rr++<<'\t'<<v[i].sim<<'\n';
+    // --- Prometheus setup: registry on ALL ranks, exposer only on rank 0 ---
+    auto registry = std::make_shared<Registry>();
+    std::unique_ptr<Exposer> exposer;
+    try
+    {
+        exposer = std::make_unique<Exposer>("0.0.0.0:1984");
+        exposer->RegisterCollectable(registry);
     }
-    LOG_I("Rank {}: [9] Wrote output.", rank);
+    catch (const std::runtime_error &e)
+    {
+        LOG_W("Port 1984 is already in use. Metrics will not be exposed.");
+    }
 
-    MPI_Type_free(&MPI_SimRec);
-    LOG_I("Rank {}: Completed.", rank);
+    SimilarityRetrieval service(registry, rank);
+
+    service.similarity_retrieval(K, D, featuresDir, similarityDir, rank, size);
+
     MPI_Finalize();
     return 0;
 }

@@ -154,15 +154,14 @@ class FeatureExtractor {
 
 int main(int argc, char* argv[])
 {
-    if (argc < 2) {
-        LOG_E("Usage: {} <shard_tsv>", argv[0]);
+    // Process command-line arguments
+    if (argc < 4) {
+        LOG_E("Usage: {} <shard_tsv> <feature_dir> numAug", argv[0]);
         return 1;
     }
     string shardFile = argv[1];
-    int numAug = 0;
-    if (argc > 2) {
-        numAug = stoi(argv[2]);
-    }
+    string featureDir = argv[2];
+    int numAug = atoi(argv[3]);
 
     // Determine task ID from SLURM array
     int taskId = 0;
@@ -172,10 +171,7 @@ int main(int argc, char* argv[])
     LOG_I("Task {} initialized.", taskId);
 
     // Set up shared directories
-    string sharedPath   = getenv("SHARED_PATH") ? getenv("SHARED_PATH")
-                                                 : "/beegfs/almalinux";
-    string featuresPath = sharedPath + "/features";
-    filesystem::create_directories(featuresPath);
+    filesystem::create_directories(featureDir);
 
     LOG_I("Task {}: Starting Feature Extraction Job on {}.",
           taskId, shardFile);
@@ -189,7 +185,7 @@ int main(int argc, char* argv[])
     FeatureExtractor service = FeatureExtractor(registry);
     exposer.RegisterCollectable(registry);
 
-    service.perform_feature_extraction(shardFile, taskId, featuresPath, numAug);
+    service.perform_feature_extraction(shardFile, taskId, featureDir, numAug);
 
     LOG_I("Task {}: Exiting Feature Extraction Job.", taskId);
     return 0;

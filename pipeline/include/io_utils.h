@@ -6,10 +6,23 @@
 #include <curl/curl.h>
 #include <opencv2/opencv.hpp>
 #include <fmt/core.h>
-#include <fmt/ranges.h> 
+#include <fmt/ranges.h>
 #include <unistd.h>
+#include <filesystem>
+
+#include "logging.h"
 
 using namespace std;
+
+namespace fmt {
+    template <> 
+    struct formatter<std::filesystem::path> : formatter<std::string> {
+        template <typename FormatContext>
+        auto format(const std::filesystem::path& p, FormatContext& ctx) {
+            return formatter<std::string>::format(p.string(), ctx);
+        }
+    };
+}
 
 // Function to extract image URLs from a TSV file
 vector<string> get_image_path_from_tsv(const string &filename) {
@@ -33,6 +46,8 @@ vector<string> get_image_path_from_tsv(const string &filename) {
     }
     return paths;
 }
+
+
 
 static size_t WriteToVector(void* contents, size_t size, size_t nmemb, void* userp) {
     size_t total = size * nmemb;
@@ -96,8 +111,8 @@ bool download_to_memory_with_retry(const std::string& url, std::vector<unsigned 
 
 
 // Download image from URL and covert to OpenCV Mat
-bool download_image(const std::string& url, cv::Mat& image) {
-    std::vector<uchar> buffer;
+bool download_image(const string& url, cv::Mat& image) {
+    vector<uchar> buffer;
     if (!download_to_memory_with_retry(url, buffer)) {
         return false;
     }
@@ -125,24 +140,34 @@ inline std::vector<std::filesystem::path> list_feature_shards(const std::string&
 /// Loads a single shard file (tsv) of format:
 ///   <image_url>\t<comma-separated feature values>
 /// Appends entries to `urls` and `feats`.
-inline void load_feature_file(
-    const std::filesystem::path& shardPath,
-    std::vector<std::string>& urls,
-    std::vector<std::vector<float>>& feats)
+inline vector<pair<string, vector<float>>> load_feature_file(
+    const std::filesystem::path& shardPath, int D)
 {
-    std::ifstream in(shardPath);
-    std::string line;
+    namespace fs = std::filesystem;
+    if (!fs::exists(shardPath)) {
+        LOG_E("Shard file {} does not exist", shardPath);
+        return {};
+    }
+    ifstream in(shardPath);
+    string line;
+    vector<pair<string, vector<float>>> features;
     while (std::getline(in, line)) {
         auto tab = line.find('\t');
-        if (tab == std::string::npos) continue;
-        urls.push_back(line.substr(0, tab));
-        std::string feat_str = line.substr(tab + 1);
-        std::vector<float> vec;
-        std::istringstream viss(feat_str);
-        std::string token;
-        while (std::getline(viss, token, ',')) {
-            vec.push_back(std::stof(token));
+        if (tab == string::npos) continue;
+        string url = line.substr(0, tab);
+        string feat_str = line.substr(tab + 1);
+        vector<float> feat;
+        istringstream iss(feat_str);
+        string token;
+        while (getline(iss, token, ',')) {
+            feat.push_back(stof(token));
         }
-        feats.push_back(std::move(vec));
+        if (feat.size() != D) {
+            LOG_E("Feature dimension mismatch in {}: expected {}, got {}",
+                shardPath.string(), D, feat.size());
+            continue;
+        }
+        features.emplace_back(url, feat);
     }
+    return features;
 }

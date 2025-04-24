@@ -40,11 +40,10 @@ BENCHMARK(BM_Preprocess)
 static void BM_Inference(benchmark::State& state) {
     InitializeOrt();
     cv::Mat img = cv::imread("/beegfs/almalinux/images/n01693334_10456.JPEG", cv::IMREAD_COLOR);
+    img = preprocess_image_with_aug(img, 0).front(); // Preprocess once
     int batchSize = state.range(0);
     std::vector<cv::Mat> batch(batchSize, img);
-    // Preprocess the batch of images
-    auto aug_images = preprocess_image_with_aug(img, 0);
-    auto tensor = convert_to_tensor(aug_images);
+    auto tensor = convert_to_tensor(batch);
     for (auto _ : state) {
         auto feats = run_batch_inference(*ort_session, tensor);
         benchmark::DoNotOptimize(feats);
