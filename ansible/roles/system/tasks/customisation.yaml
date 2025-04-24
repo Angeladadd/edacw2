@@ -28,6 +28,7 @@
       - slurm
       - slurm-slurmd
       - slurm-slurmctld
+      - slurm-slurmdbd
       - munge
     state: latest
 

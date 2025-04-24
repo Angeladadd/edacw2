@@ -2,6 +2,10 @@
 #include <onnxruntime_cxx_api.h>
 #include <vector>
 
+constexpr int64_t CHANNELS = 3;
+constexpr int64_t HEIGHT = 384;
+constexpr int64_t WIDTH = 384;
+
 inline Ort::Session create_ort_session(const std::string& model_path) {
     static Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "InferenceEngine");
     Ort::SessionOptions options;
@@ -18,9 +22,6 @@ inline std::vector<std::vector<float>> run_batch_inference(
     int64_t batch_size = -1                // Set to -1 to automatically infer batch size
 ) {
     // Parameter validation
-    constexpr int64_t CHANNELS = 3;
-    constexpr int64_t HEIGHT = 224;
-    constexpr int64_t WIDTH = 224;
     const int64_t single_image_size = CHANNELS * HEIGHT * WIDTH;
 
     // Automatically infer batch size
@@ -91,7 +92,7 @@ inline std::vector<float> run_inference(
     Ort::MemoryInfo memory_info = Ort::MemoryInfo::CreateCpu(
         OrtArenaAllocator, OrtMemTypeDefault);
 
-    std::vector<int64_t> input_shape = {1, 3, 224, 224};
+    std::vector<int64_t> input_shape = {1, 3, HEIGHT, WIDTH};
     Ort::Value input_tensor_ort = Ort::Value::CreateTensor<float>(
         memory_info, const_cast<float*>(input_tensor.data()), input_tensor.size(),
         input_shape.data(), input_shape.size());

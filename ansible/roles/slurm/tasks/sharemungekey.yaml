@@ -5,6 +5,38 @@
     owner: munge
     group: munge
     mode: 0400
+- name: Ensure /etc/slurm directory exists
+  become: true
+  file:
+    path: /etc/slurm
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+- name: Put munge key
+  ansible.builtin.copy:
+    src: ./.generated/munge/munge.key
+    dest: /etc/slurm/munge.key
+    owner: slurm
+    group: slurm
+    mode: 0400
+
+- name: Find stale munge sockets
+  become: true
+  find:
+    paths: /var/run/munge
+    patterns: 'munge.socket*'
+    file_type: any
+  register: stale_munge_sockets
+
+- name: Remove stale munge socket files
+  become: true
+  file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ stale_munge_sockets.files }}"
+  when: stale_munge_sockets.matched > 0
+
 - name: Start munge
   ansible.builtin.systemd_service:
     name: munge

@@ -14,7 +14,7 @@
         tasks_from: data_split.yaml
 
 - name: Download model file
-  hosts: login
+  hosts: workernode1
   tasks:
     - name: Download model file
       include_role:

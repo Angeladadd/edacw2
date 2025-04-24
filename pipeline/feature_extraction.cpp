@@ -42,7 +42,7 @@ void perform_feature_extraction(const string& shardFilename,
           taskId, shardFilename);
     vector<string> imagePaths = get_image_path_from_tsv(shardFilename);
 
-    auto session = create_ort_session("/beegfs/almalinux/models/model.onnx");
+    auto session = create_ort_session("/beegfs/almalinux/models/vit_large.onnx");
 
     // Stage 3: Process each URL
     LOG_I("Task {}: [3] Processing images.", taskId);

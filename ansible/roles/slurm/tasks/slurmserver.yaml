@@ -1,5 +1,19 @@
 - name: Start Slurmctld
   ansible.builtin.systemd_service:
     name: slurmctld
+    state: restarted
+    enabled: true
+
+- name: Ensure /var/log/slurm exists and is writable by slurm
+  file:
+    path: /var/log/slurm
+    state: directory
+    owner: slurm
+    group: slurm
+    mode: '0750'
+
+- name: Start Slurmdbd
+  ansible.builtin.systemd_service:
+    name: slurmdbd
     state: started
     enabled: true

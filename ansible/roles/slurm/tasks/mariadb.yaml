@@ -1,0 +1,30 @@
+- name: Ensure MariaDB is installed
+  dnf:
+    name: mariadb-server
+    state: present
+
+- name: Enable & start MariaDB
+  service:
+    name: mariadb
+    enabled: true
+    state: started
+
+- name: Ensure Python MySQL client library is installed
+  dnf:
+    name: python3-mysqlclient
+    state: present
+
+- name: Create Slurm accounting database
+  mysql_db:
+    name: "{{ slurm_db }}"
+    state: present
+  become: true
+
+- name: Create Slurm DB user and grant privileges
+  mysql_user:
+    name: slurm
+    host: "{{ slurm_host }}"
+    password: "{{ slurm_password }}"
+    priv: "{{ slurm_db }}.*:ALL"
+    state: present
+  become: true

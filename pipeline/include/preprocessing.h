@@ -3,6 +3,8 @@
 #include <vector>
 #include <random>
 
+const int IMAGE_WIDTH = 384;
+
 // Image rotation function (automatically adjusts canvas)
 cv::Mat rotate_image(const cv::Mat& src, double angle, 
                     const cv::Scalar& bg_color = cv::Scalar(0,0,0)) {
@@ -26,8 +28,8 @@ cv::Mat rotate_image(const cv::Mat& src, double angle,
 inline cv::Mat preprocess_image(cv::Mat& image) {
     cv::Mat resized, rgb, normalized;
     
-    // Resize to 224x224
-    cv::resize(image, resized, cv::Size(224, 224));
+    // Resize to IMAGE_WIDTHxIMAGE_WIDTH
+    cv::resize(image, resized, cv::Size(IMAGE_WIDTH, IMAGE_WIDTH));
     
     // BGR to RGB
     cv::cvtColor(resized, rgb, cv::COLOR_BGR2RGB);
@@ -80,20 +82,20 @@ inline std::vector<cv::Mat> preprocess_image_with_aug(cv::Mat& image, int num_au
 
 inline std::vector<float> convert_to_tensor(const std::vector<cv::Mat>& images) {
     const int batch_size = images.size();
-    std::vector<float> tensor(batch_size * 3 * 224 * 224);
+    std::vector<float> tensor(batch_size * 3 * IMAGE_WIDTH * IMAGE_WIDTH);
 
     for (int b = 0; b < batch_size; ++b) {
-        CV_Assert(images[b].rows == 224 && images[b].cols == 224);
+        CV_Assert(images[b].rows == IMAGE_WIDTH && images[b].cols == IMAGE_WIDTH);
         CV_Assert(images[b].type() == CV_32FC3);
 
         const cv::Mat& image = images[b];
         for (int c = 0; c < 3; ++c) {
-            for (int h = 0; h < 224; ++h) {
+            for (int h = 0; h < IMAGE_WIDTH; ++h) {
                 const cv::Vec3f* row_ptr = image.ptr<cv::Vec3f>(h);
-                for (int w = 0; w < 224; ++w) {
-                    const int index = b * (3 * 224 * 224) 
-                                    + c * (224 * 224) 
-                                    + h * 224 
+                for (int w = 0; w < IMAGE_WIDTH; ++w) {
+                    const int index = b * (3 * IMAGE_WIDTH * IMAGE_WIDTH) 
+                                    + c * (IMAGE_WIDTH * IMAGE_WIDTH) 
+                                    + h * IMAGE_WIDTH 
                                     + w;
                     tensor[index] = row_ptr[w][c];
                 }

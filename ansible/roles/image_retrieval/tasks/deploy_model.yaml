@@ -6,14 +6,16 @@
     owner: almalinux
     group: almalinux
 
-- name: Download model file to temporary directory
+- name: Download model files to temporary directory
   ansible.builtin.get_url:
-    url: https://huggingface.co/Qdrant/resnet50-onnx/resolve/main/model.onnx
-    dest: /tmp/model.onnx
-    checksum: sha256:4f0558b775c85b568012f7174cadda33fb4b4e5a253ce17e5d839f123e0bc7e6
-    force: no
-
-- name: Move model file to beegfs directory
-  ansible.builtin.command: mv /tmp/model.onnx {{ beegfs_usr_dir }}/models/model.onnx
-  args:
-    creates: "{{ beegfs_usr_dir }}/models/model.onnx"
+    url: "{{ item.url }}"
+    dest: "/tmp/{{ item.name }}"
+    force: yes
+  loop:
+    - { name: "vit_large.onnx", url: "https://storage.googleapis.com/cgsun-edacw2-onnx/vit_large.onnx" }
+   
+- name: Move model files to beegfs directory
+  ansible.builtin.command:
+    cmd: mv /tmp/{{ item }} {{ beegfs_usr_dir }}/models/
+  loop:
+    - "vit_large.onnx"

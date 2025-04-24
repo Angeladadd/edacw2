@@ -26,7 +26,7 @@ SelectType=select/linear
 
 JobCompType=jobcomp/none
 JobAcctGatherFrequency=30
-JobAcctGatherType=jobacct_gather/none
+JobAcctGatherType=jobacct_gather/linux
 SlurmctldDebug=info
 SlurmctldLogFile=/var/log/slurm/slurmctld.log
 SlurmdDebug=info
@@ -36,3 +36,8 @@ SlurmdLogFile=/var/log/slurm/slurmd.log
 NodeName=workernode[1-{{groups["workers"]|count}}] CPUs=3 State=UNKNOWN
 PartitionName=debug Nodes=ALL Default=NO MaxTime=INFINITE State=UP
 PartitionName=batch Nodes=ALL Default=YES MaxTime=INFINITE State=UP
+
+AccountingStorageType=accounting_storage/slurmdbd
+AccountingStorageHost={{ slurm_host }}
+AccountingStoragePort=6819
+AccountingStorageUser=slurm

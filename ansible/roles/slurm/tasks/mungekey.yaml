@@ -9,6 +9,25 @@
     src: /etc/munge/munge.key
     dest: ./.generated/munge/
     flat: true
+    mode: '0400'
+    owner: munge
+    group: munge
+- name: Find stale munge sockets
+  become: true
+  find:
+    paths: /var/run/munge
+    patterns: 'munge.socket*'
+    file_type: any
+  register: stale_munge_sockets
+
+- name: Remove stale munge socket files
+  become: true
+  file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ stale_munge_sockets.files }}"
+  when: stale_munge_sockets.matched > 0
+
 - name: Start munge
   ansible.builtin.systemd_service:
     name: munge

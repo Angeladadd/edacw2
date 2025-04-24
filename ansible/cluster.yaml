@@ -17,6 +17,11 @@
       include_role:
         name: slurm
         tasks_from: slurmconf.yaml
+    - name: Setup MariaDB
+      include_role:
+        name: slurm
+        tasks_from: mariadb.yaml
+      when: inventory_hostname == slurm_host
     - name: Setup Slurm server
       include_role:
         name: slurm
