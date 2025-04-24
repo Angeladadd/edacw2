@@ -5,17 +5,13 @@
 #   roles:
 #     - image_retrieval
 
-- name: Upload data
+- name: Prepare environment
   hosts: workernode1
   tasks:
     - name: Upload data to BeeGFS
       include_role:
         name: image_retrieval
         tasks_from: data_split.yaml
-
-- name: Download model file
-  hosts: workernode1
-  tasks:
     - name: Download model file
       include_role:
         name: image_retrieval
@@ -30,10 +26,10 @@
         tasks_from: deploy_code.yaml
 
 
-- name: Start jobs
-  hosts: workernode1
-  tasks:
-    - name: Start Slurm jobs
-      include_role:
-        name: image_retrieval
-        tasks_from: start_jobs.yaml
+# - name: Start jobs
+#   hosts: workernode1
+#   tasks:
+#     - name: Start Slurm jobs
+#       include_role:
+#         name: image_retrieval
+#         tasks_from: start_jobs.yaml

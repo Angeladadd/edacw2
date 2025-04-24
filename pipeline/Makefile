@@ -28,3 +28,8 @@ clean:
 	rm -f feature_extraction similarity_retrieval *.o
 
 .PHONY: all clean
+
+benchmark: benchmark_fe
+
+benchmark_fe: benchmark/benchmark_fe.cpp
+	${CXX} ${CXXFLAGS} ${OPENCV_CFLAGS} $^ -o $@ ${OPENCV_LIBS} ${LDFLAGS} -lbenchmark

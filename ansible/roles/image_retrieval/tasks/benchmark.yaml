@@ -1,0 +1,41 @@
+- name: Download Google Benchmark source
+  get_url:
+    url: "https://github.com/google/benchmark/archive/v{{ benchmark_version }}.zip"
+    dest: "/tmp/benchmark-{{ benchmark_version }}.zip"
+    mode: 0644
+
+- name: Unzip Google Benchmark source
+  unarchive:
+    src: "/tmp/benchmark-{{ benchmark_version }}.zip"
+    dest: "/usr/local/src/"
+    remote_src: yes
+    mode: 0755
+  
+- name: Create build directory
+  file:
+    path: "{{ benchmark_src_dir }}/build"
+    state: directory
+    mode: 0755
+
+- name: Configure benchmark with CMake
+  command:  >-
+    cmake -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+          -DBENCHMARK_DOWNLOAD_DEPENDENCIES=ON \
+          -DBENCHMARK_ENABLE_TESTING=OFF \
+          ..
+  args:
+    chdir: "{{ benchmark_src_dir }}/build"
+
+- name: Build Google Benchmark
+  command: cmake --build . --config Release
+  args:
+    chdir: "{{ benchmark_src_dir }}/build"
+
+- name: Install Google Benchmark
+  command: cmake --build . --parallel "{{ ansible_processor_cores | default(1) }}" --target install
+  args:
+    chdir: "{{ benchmark_src_dir }}/build"
+
+- name: Refresh shared library cache
+  command: ldconfig
