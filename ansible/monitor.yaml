@@ -8,6 +8,10 @@
       include_role:
         name: monitor
         tasks_from: nodeexporter.yaml
+    - name: Set up customised metrics collector
+      include_role:
+        name: monitor
+        tasks_from: customised_metrics.yaml
 
 - name: Set Up Monitoring
   hosts: login

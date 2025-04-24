@@ -21,6 +21,7 @@
       - patch
       - bzip2
       - make
+      - cmake
       - nfs-utils
       - links
       - wget

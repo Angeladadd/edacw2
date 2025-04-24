@@ -1,0 +1,42 @@
+- name: Clone prometheus-cpp sources
+  git:
+    dest: "{{ prom_cpp_src }}"
+    repo: "https://github.com/jupp0r/prometheus-cpp.git"
+    version: "master"
+
+- name: Create build directory
+  file:
+    path: "{{ prom_cpp_src }}/build"
+    state: directory
+
+- name: Configure prometheus-cpp
+  command: >
+    cmake .. 
+      -DBUILD_SHARED_LIBS=ON 
+      -DENABLE_PUSH=OFF 
+      -DENABLE_COMPRESSION=OFF
+  args:
+    chdir: "{{ prom_cpp_src }}/build"
+
+- name: Build prometheus-cpp
+  command: >
+    cmake --build . -- -j{{ ansible_processor_vcpus | default(ansible_processor_count) }}
+  args:
+    chdir: "{{ prom_cpp_src }}/build"
+
+- name: Install prometheus-cpp to /usr/local
+  command: make install
+  args:
+    chdir: "{{ prom_cpp_src }}/build"
+
+- name: Add /usr/local/lib to ld.so.conf.d
+  copy:
+    dest: /etc/ld.so.conf.d/prometheus-cpp.conf
+    content: "/usr/local/lib64\n"
+    owner: root
+    group: root
+    mode: '0644'
+
+- name: Refresh dynamic linker cache
+  command: ldconfig
+  become: true
