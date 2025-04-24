@@ -25,6 +25,7 @@ using namespace prometheus;
 using namespace std::chrono;
 
 class FeatureExtractor {
+    // Prometheus metrics
     Counter* processed_images_;
     Counter* inferenced_images_;
     Gauge*   preprocessing_time_;
@@ -35,35 +36,32 @@ class FeatureExtractor {
 
     public:
     FeatureExtractor(std::shared_ptr<Registry> registry) {
-        processed_images_ = &BuildCounter()
-            .Name("processed_images")
-            .Help("Number of processed images")
-            .Register(*registry).Add({{"task", "feature_extraction"}});
-        inferenced_images_ = &BuildCounter()
-            .Name("inferenced_images")
-            .Help("Number of inferenced images")
-            .Register(*registry).Add({{"task", "feature_extraction"}});
-        image_load_time_ = &BuildGauge()
-            .Name("image_load_time")
-            .Help("Time taken to load images")
-            .Register(*registry).Add({{"task", "feature_extraction"}});
-        preprocessing_time_ = &BuildGauge()
-            .Name("preprocessing_time")
-            .Help("Time taken for preprocessing")
-            .Register(*registry).Add({{"task", "feature_extraction"}});
-        inference_time_ = &BuildGauge()
-            .Name("inference_time")
-            .Help("Time taken for inference")
-            .Register(*registry).Add({{"task", "feature_extraction"}});
-        
-        write_time_ = &BuildGauge()
-            .Name("write_time")
-            .Help("Time taken for writing features")
-            .Register(*registry).Add({{"task", "feature_extraction"}});
-        total_time_ = &BuildGauge()
-            .Name("total_time")
-            .Help("Total time taken for feature extraction")
-            .Register(*registry).Add({{"task", "feature_extraction"}});
+        std::vector<std::pair<std::string, Gauge**>> gauges = {
+            {"image_load_time", &image_load_time_},
+            {"preprocessing_time", &preprocessing_time_},
+            {"inference_time", &inference_time_},
+            {"write_time", &write_time_},
+            {"total_time", &total_time_}
+        };
+
+        for (const auto& [name, gauge] : gauges) {
+            *gauge = &BuildGauge()
+            .Name(name)
+            .Register(*registry)
+            .Add({{"task", "feature_extraction"}});
+        }
+
+        std::vector<std::pair<std::string, Counter**>> counters = {
+            {"processed_images", &processed_images_},
+            {"inferenced_images", &inferenced_images_}
+        };
+
+        for (const auto& [name, counter] : counters) {
+            *counter = &BuildCounter()
+            .Name(name)
+            .Register(*registry)
+            .Add({{"task", "feature_extraction"}});
+        }
     }
 
     void perform_feature_extraction(const string& shardFilename,
@@ -98,7 +96,7 @@ class FeatureExtractor {
         #pragma omp parallel for
         for (const auto& path : imagePaths) {
 
-            auto start = steady_clock::now();
+            auto start = high_resolution_clock::now();
             auto very_start = start;
             // Load image
             struct stat buffer;
@@ -111,18 +109,18 @@ class FeatureExtractor {
                 LOG_W("Task {}: [3] Failed to read image from path: {}", taskId, path);
                 continue;
             }
-            image_load_time_->Set( duration_cast<milliseconds>(steady_clock::now() - start).count());
-            start = steady_clock::now();
+            image_load_time_->Set( duration_cast<milliseconds>(high_resolution_clock::now() - start).count());
+            start = high_resolution_clock::now();
 
             // Preprocess image
             auto aug_images = preprocess_image_with_aug(image, numAug);
-            preprocessing_time_->Set( duration_cast<milliseconds>(steady_clock::now() - start).count());
+            preprocessing_time_->Set( duration_cast<milliseconds>(high_resolution_clock::now() - start).count());
             auto input_tensor = convert_to_tensor(aug_images);
-            start = steady_clock::now();
+            start = high_resolution_clock::now();
 
             // Run inference
             auto features = run_batch_inference(session, input_tensor);
-            inference_time_->Set( duration_cast<milliseconds>(steady_clock::now() - start).count());
+            inference_time_->Set( duration_cast<milliseconds>(high_resolution_clock::now() - start).count());
             inferenced_images_->Increment(aug_images.size());
 
             vector<float> mean_features(features[0].size(), 0.0f);
@@ -136,15 +134,15 @@ class FeatureExtractor {
             }
             string feat_str = fmt::format("{}", fmt::join(mean_features, ","));
 
-            start = steady_clock::now();
+            start = high_resolution_clock::now();
             #pragma omp critical(writeFeatures)
             {
                 featureFile << path << '\t' << feat_str << '\n';
             }
-            write_time_->Set( duration_cast<milliseconds>(steady_clock::now() - start).count());
+            write_time_->Set( duration_cast<milliseconds>(high_resolution_clock::now() - start).count());
             processed_images_->Increment();
             
-            total_time_->Set( duration_cast<milliseconds>(steady_clock::now() - very_start).count());
+            total_time_->Set( duration_cast<milliseconds>(high_resolution_clock::now() - very_start).count());
         }
 
         // Stage 4: Completion
