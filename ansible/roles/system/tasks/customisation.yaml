@@ -67,3 +67,6 @@
     line: "export PATH=/usr/lib64/openmpi/bin:$PATH"
     path: /home/almalinux/.bashrc
     state: present
+
+- name: Load MPI module
+  ansible.buildin.shell: "module load mpi/openmpi-x86_64"

@@ -25,7 +25,7 @@ similarity_retrieval: similarity_retrieval.cpp
 
 # Clean target to remove executables and object files.
 clean:
-	rm -f feature_extraction similarity_retrieval *.o
+	rm -f feature_extraction similarity_retrieval benchmark_fe benchmark_sr *.o
 
 .PHONY: all clean
 
@@ -37,5 +37,5 @@ benchmark_fe: benchmark/benchmark_fe.cpp
 	${CXX} ${CXXFLAGS} ${OPENCV_CFLAGS} $^ -o $@ ${OPENCV_LIBS} ${LDFLAGS} -lbenchmark
 
 benchmark_sr: similarity_retrieval.cpp
-	${CXX} ${CXXFLAGS} ${OPENCV_CFLAGS} $^ -o $@ ${OPENCV_LIBS} ${LDFLAGS} -L$(IPM_PREFIX)/lib -Wl,-rpath,$(IPM_PREFIX)/lib \
+	${CXX} ${CXXFLAGS} -DUSE_IPM ${OPENCV_CFLAGS} $^ -o $@ ${OPENCV_LIBS} ${LDFLAGS} -L$(IPM_PREFIX)/lib -Wl,-rpath,$(IPM_PREFIX)/lib \
 	-lipm -lpapi -lrt -ldl

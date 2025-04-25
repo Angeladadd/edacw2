@@ -1,5 +1,5 @@
 - name: Install dependencies
-  hosts: workernode1
+  hosts: workers
   become: true
   become_user: root
   tasks:

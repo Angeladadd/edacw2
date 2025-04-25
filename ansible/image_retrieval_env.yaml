@@ -24,12 +24,3 @@
       include_role:
         name: image_retrieval
         tasks_from: deploy_code.yaml
-
-
-# - name: Start jobs
-#   hosts: workernode1
-#   tasks:
-#     - name: Start Slurm jobs
-#       include_role:
-#         name: image_retrieval
-#         tasks_from: start_jobs.yaml
