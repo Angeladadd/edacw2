@@ -1,7 +1,7 @@
 onnx_version: "1.15.1"
 onnx_install_path: "/home/almalinux/onnx"
 mpi_ranks: '{{ groups["workers"]|count|int }}'
-shards_per_rank: 32
+shards_per_rank: '{{ (data_split_shards|int) // (mpi_ranks|int) }}'
 benchmark_version: "1.7.1"
 benchmark_src_dir: "/usr/local/src/benchmark-{{ benchmark_version }}"
 ipm_src_dir: "/usr/local/src/ipm"

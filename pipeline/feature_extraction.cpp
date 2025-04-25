@@ -54,6 +54,7 @@ class FeatureExtractor
     // Prometheus metrics
     Counter *processed_images_;
     Counter *inferenced_images_;
+    Counter *loaded_images_;
     Gauge *preprocessing_time_;
     Gauge *inference_time_;
     Gauge *write_time_;
@@ -79,6 +80,7 @@ public:
         }
 
         std::vector<std::pair<std::string, Counter **>> counters = {
+            {"loaded_images", &loaded_images_},
             {"processed_images", &processed_images_},
             {"inferenced_images", &inferenced_images_}};
 
@@ -167,6 +169,7 @@ public:
                 continue;
             }
             image_load_time_->Set(duration_cast<milliseconds>(high_resolution_clock::now() - start).count());
+            loaded_images_->Increment();
             start = high_resolution_clock::now();
 
             // Preprocess image

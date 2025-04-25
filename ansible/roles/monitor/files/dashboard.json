@@ -853,7 +853,32 @@
             ]
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "__systemRef": "hideSeriesFrom",
+            "matcher": {
+              "id": "byNames",
+              "options": {
+                "mode": "exclude",
+                "names": [
+                  "{__name__=\"avg_similarity\", instance=\"workernode1:1984\", job=\"application\", rank=\"0\"}"
+                ],
+                "prefix": "All except:",
+                "readOnly": true
+              }
+            },
+            "properties": [
+              {
+                "id": "custom.hideFrom",
+                "value": {
+                  "legend": false,
+                  "tooltip": false,
+                  "viz": true
+                }
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 8,
@@ -882,7 +907,7 @@
           },
           "disableTextWrap": false,
           "editorMode": "builder",
-          "expr": "avg_similarity",
+          "expr": "avg_similarity{rank=\"0\"}",
           "fullMetaSearch": false,
           "includeNullMetadata": true,
           "instant": false,
@@ -2210,13 +2235,13 @@
     "list": []
   },
   "time": {
-    "from": "now-1h",
+    "from": "now-30m",
     "to": "now"
   },
   "timepicker": {},
   "timezone": "",
   "title": "Cluster resource",
   "uid": "cluster-resource-hostnode",
-  "version": 6,
+  "version": 9,
   "weekStart": ""
 }

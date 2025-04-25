@@ -107,7 +107,8 @@ public:
                             .Name(name)
                             .Help("Timing metric: " + name)
                             .Register(*registry);
-            *gauge_ptr = &fam.Add({{"rank", std::to_string(rank)}});
+            *gauge_ptr = &fam.Add({{"rank", std::to_string(rank)}, 
+                                   {"task", "similarity_retrieval"}});
         }
         std::vector<std::pair<std::string, Counter **>> counters = {
             {"collected_features", &collected_features_},
@@ -118,7 +119,8 @@ public:
                             .Name(name)
                             .Help("Count metric: " + name)
                             .Register(*registry);
-            *counter_ptr = &fam.Add({{"rank", std::to_string(rank)}});
+            *counter_ptr = &fam.Add({{"rank", std::to_string(rank)},
+            {"task", "similarity_retrieval"}});
         }
     }
 
@@ -429,14 +431,14 @@ public:
                 }
                 computed_similarities_->Increment(top_k.size());
                 global_retrieval_time_->Set(duration_cast<milliseconds>(high_resolution_clock::now() - start).count());
-                int sum = 0;
+                float sum = 0;
                 // Aggregate similarities
                 for (const auto &[path, sim] : top_k)
                 {
                     agg.push_back(SimRec{g_path, path, sim});
-                    sum += sim;
+                    sum += sim * 100; // Convert to percentage
                 }
-                avg_similarity_->Set((float)sum / top_k.size() * 100);
+                avg_similarity_->Set(sum / top_k.size());
                 LOG_I("Rank {}: Computed {} similarities for global feature {}", rank, top_k.size(), g_path);
             }
             else

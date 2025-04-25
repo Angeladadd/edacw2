@@ -1,9 +1,9 @@
-- name: Install dependencies
+- name: Benchmark
   hosts: workers
   become: true
   become_user: root
   tasks:
-    - name: Install google benchmark
+    - name: Install benchmark dependencies
       include_role:
         name: image_retrieval
         tasks_from: benchmark.yaml

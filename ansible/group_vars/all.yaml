@@ -1,3 +1,4 @@
 slurm_host: workernode1
 beegfs_host: workernode1
 beegfs_usr_dir: "/home/almalinux/beegfs🐝"
+data_split_shards: 128
