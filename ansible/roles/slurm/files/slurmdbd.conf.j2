@@ -1,33 +1,18 @@
 AuthType=auth/munge
-# munge socket 路径（或 munge.key 路径，取决于版本）
 AuthInfo=/var/run/munge/munge.socket.2
 
-# SlurmDBD 监听地址和端口
-# 如果 slurmdbd 与 slurmctld 在同一台主机上，可以用 localhost
 DbdHost={{ slurm_host }}
 DbdPort=6819
 
-# 运行 slurmdbd 的用户和组（编译时设定的 slurm 用户/组）
 SlurmUser=slurm
 
-# 日志和 PID
 LogFile=/var/log/slurm/slurmdbd.log
 PidFile=/var/run/slurmdbd.pid
-# 可选：调试级别（debug、info、verbose）
 DebugLevel=info
 
-# 插件目录（一般无需修改，默认已编译进 slurmdbd）
-# PluginDir=/usr/lib64/slurm
-
-# 后端存储类型与连接信息
 StorageType=accounting_storage/mysql
-# 数据库主机（同机则 localhost）
 StorageHost= {{ slurm_host }}
-# MySQL/MariaDB 默认端口
 StoragePort=3306
-# 事先在 MariaDB 中创建的用户
 StorageUser=slurm
-# 事先为 slurm 用户设置的密码
 StoragePass={{ slurm_password }}
-# 在 MariaDB 中创建的数据库名
 StorageLoc={{ slurm_db }}

@@ -2,8 +2,8 @@
 
 #include <benchmark/benchmark.h>
 #include <opencv2/opencv.hpp>
-#include "preprocessing.h"  // preprocess_image_with_aug, convert_to_tensor
-#include "inference.h"      // create_ort_session, run_batch_inference
+#include "preprocessing.h"
+#include "inference.h"
 
 // Global ORT environment and session pointers
 static Ort::Env* ort_env = nullptr;

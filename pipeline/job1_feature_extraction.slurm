@@ -8,9 +8,12 @@
 #SBATCH --output=feat_%j.out
 #SBATCH --error=feat_%j.err
 
-export SHARD_DIR=/beegfs/almalinux/shards
+SHARD_DIR=$1
+FEATURES_DIR=$2
+NUM_AUGMENTATIONS=$3
+
 IDX=$(printf "%04d" $SLURM_ARRAY_TASK_ID)
 shardFile=${SHARD_DIR}/chunk_${IDX}
 
 export OMP_NUM_THREADS=3
-./feature_extraction $shardFile /beegfs/almalinux/features 0
+./feature_extraction $shardFile $FEATURES_DIR $NUM_AUGMENTATIONS

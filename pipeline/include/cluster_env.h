@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+// MPI environment initialization
 struct ClusterEnv {
     int rank;
     int size;
@@ -24,6 +25,7 @@ struct ClusterEnv {
     }
 };
 
+// Allocate tasks for each MPI rank based on the total number of tasks
 inline std::vector<int> allocate_tasks(int total, int rank, int size) {
     const int base = total / size;
     const int remainder = total % size;

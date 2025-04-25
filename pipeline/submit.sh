@@ -1,7 +1,13 @@
 #!/bin/bash
 
+NUM_SHARDS=$1
+SHARD_DIR=$2
+FEATURE_DIR=$3
+NUM_AUGMENTATIONS=$4
+
+ARRAY_END=$((NUM_SHARDS - 1))
 # Submit the first job and capture its job ID.
-job1_output=$(sbatch job1_feature_extraction.slurm)
+job1_output=$(sbatch --array=0-$ARRAY_END%4 job1_feature_extraction.slurm $SHARD_DIR $FEATURE_DIR $NUM_AUGMENTATIONS)
 job1_id=$(echo $job1_output | awk '{print $4}')
 echo "Submitted Job 1 with ID: ${job1_id}"
 

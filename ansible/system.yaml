@@ -25,10 +25,10 @@
         name: system
         tasks_from: second_disk.yaml
       when: inventory_hostname in groups["workers"]
-    # - name: Reboot workers
-    #   ansible.builtin.reboot:
-    #     msg: "Rebooting worker node"
-    #     connect_timeout: 5
-    #     reboot_timeout: 600
-    #     test_command: uptime
-    #   when: inventory_hostname not in groups["login"]
+    - name: Reboot workers
+      ansible.builtin.reboot:
+        msg: "Rebooting worker node"
+        connect_timeout: 5
+        reboot_timeout: 600
+        test_command: uptime
+      when: inventory_hostname not in groups["login"]

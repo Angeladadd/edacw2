@@ -6,6 +6,7 @@ constexpr int64_t CHANNELS = 3;
 constexpr int64_t HEIGHT = 384;
 constexpr int64_t WIDTH = 384;
 
+// Create an ONNX Runtime session
 inline Ort::Session create_ort_session(const std::string& model_path) {
     static Ort::Env env(ORT_LOGGING_LEVEL_WARNING, "InferenceEngine");
     Ort::SessionOptions options;
@@ -14,6 +15,34 @@ inline Ort::Session create_ort_session(const std::string& model_path) {
 }
 
 
+
+/**
+ * @brief Runs batch inference on a given ONNX model session.
+ *
+ * This function takes a batch of input data, processes it through the ONNX runtime session,
+ * and returns the inference results as a 2D vector of floats.
+ *
+ * @param session The ONNX runtime session used for inference.
+ * @param batch_input A flattened vector containing the batch input data in the format [N*C*H*W],
+ *                    where N is the batch size, C is the number of channels, H is the height, 
+ *                    and W is the width of each input sample.
+ * @param input_name The name of the input node in the ONNX model. Defaults to "input".
+ * @param output_name The name of the output node in the ONNX model. Defaults to "output".
+ * @param batch_size The number of samples in the batch. If set to -1, the batch size is 
+ *                   automatically inferred from the size of the input data.
+ * 
+ * @return A 2D vector of floats, where each inner vector contains the inference results 
+ *         for a single sample in the batch.
+ *
+ * @throws std::runtime_error If the input data size is not divisible by the size of a single image.
+ * @throws std::runtime_error If the output tensor shape is invalid or does not match the batch size.
+ * @throws std::runtime_error If the total number of output elements does not match the expected size.
+ *
+ * @note The function assumes that the constants CHANNELS, HEIGHT, and WIDTH are defined and 
+ *       represent the dimensions of a single input sample.
+ * @note OpenCV assertions (CV_Assert) are used for validation and will terminate the program 
+ *       if conditions are not met.
+ */
 inline std::vector<std::vector<float>> run_batch_inference(
     Ort::Session& session,
     const std::vector<float>& batch_input,  // Flattened batch input [N*C*H*W]
@@ -83,6 +112,7 @@ inline std::vector<std::vector<float>> run_batch_inference(
     return batch_results;
 }
 
+// Run inference on a single image
 inline std::vector<float> run_inference(
     Ort::Session& session,
     const std::vector<float>& input_tensor,

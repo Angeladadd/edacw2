@@ -5,53 +5,53 @@
 set -Eeuo pipefail
 
 ########################################
-# 0. 运行参数
+# 0. Run parameters
 ########################################
 FEATURE_DIR=${1:-/beegfs/almalinux/features_benchmark}
 RESULT_ROOT=${2:-$HOME/bench_np_omp}
 mkdir -p "$RESULT_ROOT"
-BIN=./benchmark_sr                # 可执行文件（已链接 IPM）
+BIN=./benchmark_sr                # Executable file (linked with IPM)
 
 HOSTS=(workernode1 workernode2 workernode3 workernode4)
-CPUS_PER_NODE=3                           # 每节点物理核
+CPUS_PER_NODE=3                           # Physical cores per node
 
-# 参数矩阵
+# Parameter matrix
 K_LIST=(5 10 20)
 D_LIST=(1000)
-RPN_LIST=(1 2 3)      # 每节点 Rank 数（可加 2、3…）
-T_LIST=(1 2 3)      # 每 Rank 线程数（可加 4…）
+RPN_LIST=(1 2 3)      # Ranks per node (can add 2, 3…)
+T_LIST=(1 2 3)        # Threads per rank (can add 4…)
 
 ########################################
-# 1. 检查输入
+# 1. Check input
 ########################################
-[[ -d $FEATURE_DIR ]]  || { echo "FEATURE_DIR 不存在"; exit 1; }
-[[ -x $BIN ]]          || { echo "未找到 $BIN，请先 make"; exit 1; }
+[[ -d $FEATURE_DIR ]]  || { echo "FEATURE_DIR does not exist"; exit 1; }
+[[ -x $BIN ]]          || { echo "$BIN not found, please make it first"; exit 1; }
 
 timestamp=$(date +%F_%H%M)
 ROOT=${RESULT_ROOT%/}/$timestamp
 mkdir -p "$ROOT"
 
 ########################################
-# 2. 遍历矩阵
+# 2. Traverse matrix
 ########################################
 for K in "${K_LIST[@]}"; do
   for D in "${D_LIST[@]}"; do
     for RPN in "${RPN_LIST[@]}"; do
       for T in "${T_LIST[@]}"; do
 
-        # ——— 物理核约束：RPN * T 不能超过每节点物理核 ———
+        # ——— Physical core constraint: RPN * T cannot exceed physical cores per node ———
         if (( RPN * T > CPUS_PER_NODE )); then
-          echo "Skip  K=${K} D=${D}  RPN=${RPN} T=${T}  (超核)"
+          echo "Skip  K=${K} D=${D}  RPN=${RPN} T=${T}  (exceeds cores)"
           continue
         fi
 
-        NP=$(( RPN * ${#HOSTS[@]} ))           # 总 MPI 进程数
+        NP=$(( RPN * ${#HOSTS[@]} ))           # Total MPI processes
         MAP="ppr:${RPN}:node"
 
         RUN_DIR=$ROOT/K${K}_D${D}_R${RPN}_T${T}
         mkdir -p "$RUN_DIR/ipm_logs"
 
-        # 环境变量
+        # Environment variables
         export OMP_NUM_THREADS=$T
         export OMP_PLACES=cores
         export OMP_PROC_BIND=close
@@ -66,11 +66,11 @@ for K in "${K_LIST[@]}"; do
                "$BIN" "$K" "$D" "$FEATURE_DIR" "$RUN_DIR" \
                2>&1 | tee -a "$RUN_DIR/run.log"
 
-        echo "---  完成 → $RUN_DIR  ---" | tee -a "$RUN_DIR/run.log"
+        echo "---  Completed → $RUN_DIR  ---" | tee -a "$RUN_DIR/run.log"
         echo
       done
     done
   done
 done
 
-echo "全部实验完成！结果目录： $ROOT"
+echo "All experiments completed! Results directory: $ROOT"
