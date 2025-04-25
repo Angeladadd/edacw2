@@ -42,9 +42,7 @@
               --no-relative \
               ./ "{{ beegfs_usr_dir }}/images/"
 
-    # - name: Remove original JPEG files
-    #   file:
-    #     path: "{{ item.path }}"
-    #     state: absent
-    #   loop: "{{ jpeg_files.files }}"
-    #   when: jpeg_files.matched > 0
+    - name: Upload data to BeeGFS
+      include_role:
+        name: image_retrieval
+        tasks_from: data_split.yaml

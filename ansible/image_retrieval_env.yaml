@@ -8,10 +8,6 @@
 - name: Prepare environment
   hosts: workernode1
   tasks:
-    - name: Upload data to BeeGFS
-      include_role:
-        name: image_retrieval
-        tasks_from: data_split.yaml
     - name: Download model file
       include_role:
         name: image_retrieval

@@ -7,12 +7,12 @@
       include_role:
         name: slurm
         tasks_from: mungekey.yaml
-      when: inventory_hostname in groups["login"]
+      when: inventory_hostname == slurm_host
     - name: Share Munge key
       include_role:
         name: slurm
         tasks_from: sharemungekey.yaml
-      when: inventory_hostname in groups["workers"]
+      when: inventory_hostname != slurm_host
     - name: Setup Slurm config
       include_role:
         name: slurm
