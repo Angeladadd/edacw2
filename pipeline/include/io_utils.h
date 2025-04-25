@@ -47,19 +47,6 @@ vector<string> get_image_path_from_tsv(const string &filename) {
     return paths;
 }
 
-// Download image from URL and covert to OpenCV Mat
-bool download_image(const string& url, cv::Mat& image) {
-    vector<uchar> buffer;
-    if (!download_to_memory_with_retry(url, buffer)) {
-        return false;
-    }
-    cout << "decoding image"<< endl;
-    fmt::print("image {}", buffer);
-    image = cv::imdecode(buffer, cv::IMREAD_COLOR);
-    // fmt::print("decoded image: {}", image);
-    return !image.empty();
-}
-
 /// Lists and sorts all "features_*.tsv" files in `featuresDir`.
 inline std::vector<std::filesystem::path> list_feature_shards(const std::string& featuresDir) {
     namespace fs = std::filesystem;

@@ -106,46 +106,6 @@ inline std::vector<cv::Mat> preprocess_image_with_aug(cv::Mat &image, int num_au
 
     return results;
 }
-inline std::vector<cv::Mat> preprocess_image_with_aug(cv::Mat &image, int num_aug = 5)
-{
-    std::vector<cv::Mat> results;
-
-    if (num_aug <= 0)
-    {
-        results.push_back(preprocess_image(image).clone());
-        return results;
-    }
-
-    // Random number generator
-    std::random_device rd;
-    std::mt19937 gen(rd());
-    std::uniform_real_distribution<> scale_dist(0.7, 1.3); // Scaling range
-    std::uniform_real_distribution<> angle_dist(-15, 15);  // Rotation angle range
-    std::bernoulli_distribution flip_dist{0.5};            // 50% probability of flipping
-
-    for (int i = 0; i < num_aug; ++i)
-    {
-        cv::Mat processed = image.clone();
-
-        // Random scaling (maintaining aspect ratio)
-        double scale = scale_dist(gen);
-        cv::resize(processed, processed, cv::Size(), scale, scale);
-
-        // Random rotation (with automatic canvas adjustment)
-        double angle = angle_dist(gen);
-        processed = rotate_image(processed, angle);
-
-        // Random flipping
-        if (flip_dist(gen))
-        {
-            cv::flip(processed, processed, 1); // Horizontal flip
-        }
-
-        results.push_back(preprocess_image(processed).clone());
-    }
-
-    return results;
-}
 
 // Convert a batch of images to a tensor
 inline std::vector<float> convert_to_tensor(const std::vector<cv::Mat> &images)
