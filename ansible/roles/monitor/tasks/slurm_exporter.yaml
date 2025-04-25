@@ -1,0 +1,30 @@
+---
+- name: Clone prometheus-slurm-exporter repository
+  ansible.builtin.git:
+    repo: "https://github.com/vpenso/prometheus-slurm-exporter.git"
+    dest: "/opt/prometheus-slurm-exporter"
+    clone: yes
+    update: no
+
+- name: Build prometheus-slurm-exporter
+  ansible.builtin.make:
+    chdir: "/opt/prometheus-slurm-exporter"
+
+- name: Create systemd service directory
+  ansible.builtin.file:
+    path: /etc/systemd/system
+    state: directory
+    mode: '0755'
+
+- name: Deploy systemd service file
+  ansible.builtin.template:
+    src: files/prometheus-slurm-exporter.service.j2
+    dest: /etc/systemd/system/prometheus-slurm-exporter.service
+    mode: '0644'
+
+- name: Enable and start service
+  ansible.builtin.systemd:
+    name: prometheus-slurm-exporter
+    state: started
+    enabled: yes
+    daemon_reload: yes

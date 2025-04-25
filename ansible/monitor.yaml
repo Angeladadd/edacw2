@@ -13,6 +13,16 @@
         name: monitor
         tasks_from: customised_metrics.yaml
 
+- name: Set up slurm exporter
+  hosts: workernode1
+  become: true
+  become_user: root
+  tasks:
+    - name: Set up slurm exporter
+      include_role:
+        name: monitor
+        tasks_from: slurm_exporter.yaml
+
 - name: Set Up Monitoring
   hosts: login
   become: true

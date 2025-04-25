@@ -4,6 +4,7 @@
     shard_dir: "{{ beegfs_usr_dir }}/shards"
     feature_dir: "{{ beegfs_usr_dir }}/features"
     num_augmentations: 3
+    top_k: 3
     similarity_dir: "{{ beegfs_usr_dir }}/similarity"
   tasks:
     - name: Submit Slurm job
@@ -13,6 +14,7 @@
         {{ shard_dir }} \
         {{ feature_dir }} \
         {{ num_augmentations }} \
+        {{ top_k }} \
         {{ similarity_dir }}
       args:
         chdir: /home/almalinux/pipeline/

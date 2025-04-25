@@ -1,0 +1,13 @@
+[Unit]
+Description=Prometheus Slurm Exporter
+After=network.target
+
+[Service]
+ExecStart=/opt/prometheus-slurm-exporter/bin/prometheus-slurm-exporter --listen-address="0.0.0.0:1985"
+WorkingDirectory=/opt/prometheus-slurm-exporter
+Restart=always
+User=prometheus
+Group=prometheus
+
+[Install]
+WantedBy=multi-user.target
