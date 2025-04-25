@@ -13,6 +13,11 @@
     owner: root
     group: root
     mode: '0755'
+- name: Ensure slurm user exists
+  become: true
+  user:
+    name: slurm
+    state: present
 - name: Put munge key
   ansible.builtin.copy:
     src: ./.generated/munge/munge.key

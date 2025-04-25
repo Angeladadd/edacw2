@@ -28,6 +28,19 @@
   loop: "{{ stale_munge_sockets.files }}"
   when: stale_munge_sockets.matched > 0
 
+- name: Create empty munge.conf
+  file:
+    path: /etc/munge/munge.conf
+    state: touch
+    owner: munge
+    group: munge
+    mode: "0600"
+- name: Set basic configuration
+  lineinfile:
+    path: /etc/munge/munge.conf
+    line: "LOGLEVEL info"
+    create: yes
+
 - name: Start munge
   ansible.builtin.systemd_service:
     name: munge

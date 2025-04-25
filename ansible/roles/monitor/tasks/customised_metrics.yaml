@@ -1,3 +1,8 @@
+- name: Clean up old prometheus-cpp build
+  file: 
+    path: "{{ prom_cpp_src }}"
+    state: absent
+
 - name: Clone prometheus-cpp sources
   git:
     dest: "{{ prom_cpp_src }}"
