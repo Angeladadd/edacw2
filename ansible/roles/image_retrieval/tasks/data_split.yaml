@@ -10,6 +10,19 @@
     state: directory
     mode: '0755'
 
+- name: Clean shards directory before splitting
+  ansible.builtin.file:
+    path: "{{ beegfs_usr_dir }}/shards"
+    state: absent
+  run_once: true
+
+- name: Recreate shards directory
+  ansible.builtin.file:
+    path: "{{ beegfs_usr_dir }}/shards"
+    state: directory
+    mode: '0755'
+  run_once: true
+
 - name: Generate raw image list
   ansible.builtin.shell:
     cmd: "find {{ beegfs_usr_dir }}/images -name '*.JPEG' > {{ beegfs_usr_dir }}/all_images.tsv"
@@ -47,11 +60,10 @@
 
 - name: Split TSV into {{ total_shards }} chunks if needed (head node only)
   ansible.builtin.shell: |
-    split -d -l {{ per_shard_lines }} \
+    split -d --suffix-length=4 --numeric-suffixes=0 -l {{ per_shard_lines }} \
       {{ beegfs_usr_dir }}/all_images.tsv \
       {{ beegfs_usr_dir }}/shards/chunk_
-    # marker to detect “this exact shard‐size has been run”
-    touch {{ beegfs_usr_dir }}/shards/.split_{{ per_shard_lines }}.done
+    touch {{ beegfs_usr_dir }}/shards/.split_{{ total_lines }}_{{ per_shard_lines }}.done
   args:
-    creates: "{{ beegfs_usr_dir }}/shards/.split_{{ per_shard_lines }}.done"
+    creates: "{{ beegfs_usr_dir }}/shards/.split_{{ total_lines }}_{{ per_shard_lines }}.done"
   run_once: true

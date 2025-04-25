@@ -1,41 +1,82 @@
-- name: Download Google Benchmark source
-  get_url:
-    url: "https://github.com/google/benchmark/archive/v{{ benchmark_version }}.zip"
-    dest: "/tmp/benchmark-{{ benchmark_version }}.zip"
-    mode: 0644
-
-- name: Unzip Google Benchmark source
-  unarchive:
-    src: "/tmp/benchmark-{{ benchmark_version }}.zip"
-    dest: "/usr/local/src/"
-    remote_src: yes
-    mode: 0755
-  
-- name: Create build directory
-  file:
-    path: "{{ benchmark_src_dir }}/build"
-    state: directory
-    mode: 0755
-
-- name: Configure benchmark with CMake
-  command:  >-
-    cmake -DCMAKE_BUILD_TYPE=Release \
-          -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
-          -DBENCHMARK_DOWNLOAD_DEPENDENCIES=ON \
-          -DBENCHMARK_ENABLE_TESTING=OFF \
-          ..
-  args:
-    chdir: "{{ benchmark_src_dir }}/build"
-
-- name: Build Google Benchmark
-  command: cmake --build . --config Release
-  args:
-    chdir: "{{ benchmark_src_dir }}/build"
+---
+- name: Install required packages
+  ansible.builtin.dnf:
+    name:
+      - openmpi
+      - openmpi-devel
+      - papi
+      - papi-devel
+      - autoconf
+      - automake
+      - libtool
+      - m4
+      - environment-modules
+    state: present
 
 - name: Install Google Benchmark
-  command: cmake --build . --parallel "{{ ansible_processor_cores | default(1) }}" --target install
-  args:
-    chdir: "{{ benchmark_src_dir }}/build"
+  block:
+    - name: Download Google Benchmark
+      get_url:
+        url: "https://github.com/google/benchmark/archive/v{{ benchmark_version }}.zip"
+        dest: "/tmp/benchmark-{{ benchmark_version }}.zip"
+        mode: 0644
 
-- name: Refresh shared library cache
-  command: ldconfig
+    - name: Extract Google Benchmark
+      unarchive:
+        src: "/tmp/benchmark-{{ benchmark_version }}.zip"
+        dest: "/usr/local/src/"
+        remote_src: yes
+        mode: 0755
+
+    - name: Prepare and build Google Benchmark
+      shell: |
+        mkdir -p {{ benchmark_src_dir }}/build
+        cd {{ benchmark_src_dir }}/build
+        cmake -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+              -DBENCHMARK_DOWNLOAD_DEPENDENCIES=ON \
+              -DBENCHMARK_ENABLE_TESTING=OFF ..
+        cmake --build . --config Release --target install
+        ldconfig
+      args:
+        creates: "/usr/local/lib/libbenchmark.so"
+
+- name: Install IPM (MPI Performance Monitor)
+  block:
+    - name: Clone IPM repository
+      git:
+        repo: "https://github.com/nerscadmin/IPM.git"
+        dest: "{{ ipm_src_dir }}"
+        version: "master"
+        depth: 1
+        update: no
+
+    - name: Build and install IPM
+      become: yes
+      shell: |
+        cd {{ ipm_src_dir }}
+        ./bootstrap.sh
+        autoreconf -i
+        source /etc/profile.d/modules.sh
+        module load mpi/openmpi-x86_64
+        
+        # Find the PAPI installation path
+        PAPI_PATH=$(find /usr -name "papi.h" | head -1 | xargs dirname)
+        
+        ./configure --prefix={{ ipm_prefix }} \
+                    --with-papi=${PAPI_PATH%/include} \
+                    CC=mpicc CXX=mpicxx F77=mpifort FC=mpifort
+        make -j$(nproc)
+        make install
+      args:
+        executable: /bin/bash
+
+    - name: Create IPM environment setup
+      copy:
+        dest: "/etc/profile.d/ipm.sh"
+        mode: "0644"
+        content: |
+          # IPM environment
+          export PATH={{ ipm_prefix }}/bin:$PATH
+          export LD_LIBRARY_PATH={{ ipm_prefix }}/lib:$LD_LIBRARY_PATH
+          export MANPATH={{ ipm_prefix }}/share/man:$MANPATH

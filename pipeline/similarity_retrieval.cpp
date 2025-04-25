@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <chrono>
 #include <numeric>
+#include <functional>
 
 #include <prometheus/exposer.h>
 #include <prometheus/registry.h>
@@ -26,6 +27,7 @@ using namespace prometheus;
 using namespace std::chrono;
 
 typedef pair<string, vector<float>> FeaturePair;
+typedef priority_queue<pair<float, string>, vector<pair<float,string>>, greater<pair<float,string>>> MinHeap;
 struct SimRec
 {
     string q_path, n_path;
@@ -84,17 +86,23 @@ public:
     }
 
     // Calculate cosine similarity between two vectors
-    float cosine_sim(const vector<float> &a, const vector<float> &b)
-    {
-        // normalize the vectors
-        float na = std::sqrt(std::inner_product(a.begin(), a.end(), a.begin(), 0.0f));
-        float nb = std::sqrt(std::inner_product(b.begin(), b.end(), b.begin(), 0.0f));
-        vector<float> normalized_a(a.size()), normalized_b(b.size());
-        std::transform(a.begin(), a.end(), normalized_a.begin(),
-                       [na](float x) { return x / na; });
-        std::transform(b.begin(), b.end(), normalized_b.begin(), 
-                       [nb](float x) { return x / nb; });
-        return std::inner_product(normalized_a.begin(), normalized_a.end(), normalized_b.begin(), 0.0f);
+    float cosine_sim(const std::vector<float>& a,
+                         const std::vector<float>& b) {
+        if (a.size() != b.size())
+            throw std::invalid_argument("Vectors must have same length");
+
+        float dot = 0.0, norm_a2 = 0.0, norm_b2 = 0.0;
+        #pragma omp parallel for reduction(+:dot,norm_a2,norm_b2)
+        for (size_t i = 0; i < a.size(); ++i) {
+            dot     += (a[i]) * b[i];
+            norm_a2 += (a[i]) * a[i];
+            norm_b2 += (b[i]) * b[i];
+        }
+
+        if (norm_a2 == 0.0 || norm_b2 == 0.0)
+            return 0.0; // Handle zero vectors
+
+        return dot / (std::sqrt(norm_a2) * std::sqrt(norm_b2));
     }
 
     // Compute top-K features based on cosine similarity
@@ -104,13 +112,26 @@ public:
     {
         LOG_I("Computing top-K features");
         auto start = high_resolution_clock::now();
-        priority_queue<pair<float, string>> pq;
-        for (const auto &[path, feat] : features)
+        MinHeap pq;
+        #pragma omp parallel
         {
-            float sim = cosine_sim(feat, g_feat);
-            pq.push({sim, path});
-            if (pq.size() > K)
-                pq.pop();
+            MinHeap local_pq;
+            #pragma omp for nowait
+            for (const auto &[path, feat] : features)
+            {
+                float sim = cosine_sim(feat, g_feat);
+                local_pq.push({sim, path});
+                if (local_pq.size() > K)
+                    local_pq.pop();
+            }
+            #pragma omp critical
+            {
+                while (!local_pq.empty())
+                {
+                    pq.push(local_pq.top());
+                    local_pq.pop();
+                }
+            }
         }
 
         vector<pair<string, float>> top_k;
@@ -234,6 +255,7 @@ public:
 
         // 1. Load local features and calculate norms
         vector<FeaturePair> local_features;
+        #pragma omp parallel for
         for (auto &shard : local_shards)
         {
             if (shard < 0 || shard >= shards.size())
@@ -242,8 +264,11 @@ public:
                 MPI_Abort(MPI_COMM_WORLD, 1);
             }
             auto features = load_feature_file(shards[shard], D);
-            local_features.insert(local_features.end(), features.begin(), features.end());
-            collected_features_->Increment(features.size());
+            #pragma omp critical
+            {
+                local_features.insert(local_features.end(), features.begin(), features.end());
+                collected_features_->Increment(features.size()); // 假设Increment是线程安全的
+            }
             LOG_I("Rank {}: Loaded {} features from shard {}", rank, features.size(), shards[shard]);
         }
 

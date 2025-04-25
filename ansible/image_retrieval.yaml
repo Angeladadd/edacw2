@@ -1,9 +1,9 @@
-# - name: Image Retrival Environment
-#   hosts: login:workers
-#   become: true
-#   become_user: root
-#   roles:
-#     - image_retrieval
+- name: Image Retrival Environment
+  hosts: login:workers
+  become: true
+  become_user: root
+  roles:
+    - image_retrieval
 
 - name: Prepare environment
   hosts: workernode1

@@ -29,7 +29,13 @@ clean:
 
 .PHONY: all clean
 
-benchmark: benchmark_fe
+benchmark: benchmark_fe benchmark_sr
+
+IPM_PREFIX = /opt/ipm
 
 benchmark_fe: benchmark/benchmark_fe.cpp
 	${CXX} ${CXXFLAGS} ${OPENCV_CFLAGS} $^ -o $@ ${OPENCV_LIBS} ${LDFLAGS} -lbenchmark
+
+benchmark_sr: similarity_retrieval.cpp
+	${CXX} ${CXXFLAGS} ${OPENCV_CFLAGS} $^ -o $@ ${OPENCV_LIBS} ${LDFLAGS} -L$(IPM_PREFIX)/lib -Wl,-rpath,$(IPM_PREFIX)/lib \
+	-lipm -lpapi -lrt -ldl

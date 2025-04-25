@@ -9,4 +9,5 @@
 
 module load mpi
 
+export OMP_NUM_THREADS=3
 srun --mpi=pmix ./similarity_retrieval 10 1000 /beegfs/almalinux/features /beegfs/almalinux/similarity
