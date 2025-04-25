@@ -39,22 +39,28 @@ class SimilarityRetrieval
     // Prometheus metrics
     Counter *collected_features_;
     Counter *computed_similarities_;
-    Gauge *total_time_;
-    Gauge *send_time_;
-    Gauge *receive_time_;
+    Gauge *feat_send_time_;
+    Gauge *feat_receive_time_;
     Gauge *local_retrieval_time_;
     Gauge *global_retrieval_time_;
     Gauge *write_time_;
+    Gauge *broadcast_time_;
+    Gauge *sim_send_time_;
+    Gauge *sim_receive_time_;
+    Gauge *avg_similarity_;
 
 public:
     SimilarityRetrieval(std::shared_ptr<Registry> registry, int rank = 0)
     {
         std::vector<std::pair<std::string, Gauge **>> gauges = {
-            {"send_time", &send_time_},
-            {"receive_time", &receive_time_},
+            {"feat_send_time", &feat_send_time_},
+            {"feat_receive_time", &feat_receive_time_},
+            {"sim_send_time", &sim_send_time_},
+            {"sim_receive_time", &sim_receive_time_},
+            {"broadcast_time", &broadcast_time_},
+            {"avg_similarity", &avg_similarity_},
             {"local_retrieval_time", &local_retrieval_time_},
             {"global_retrieval_time", &global_retrieval_time_},
-            {"total_time", &total_time_},
             {"write_time", &write_time_}};
         for (const auto &[name, gauge_ptr] : gauges)
         {
@@ -80,7 +86,15 @@ public:
     // Calculate cosine similarity between two vectors
     float cosine_sim(const vector<float> &a, const vector<float> &b)
     {
-        return std::inner_product(a.begin(), a.end(), b.begin(), 0.0f);
+        // normalize the vectors
+        float na = std::sqrt(std::inner_product(a.begin(), a.end(), a.begin(), 0.0f));
+        float nb = std::sqrt(std::inner_product(b.begin(), b.end(), b.begin(), 0.0f));
+        vector<float> normalized_a(a.size()), normalized_b(b.size());
+        std::transform(a.begin(), a.end(), normalized_a.begin(),
+                       [na](float x) { return x / na; });
+        std::transform(b.begin(), b.end(), normalized_b.begin(), 
+                       [nb](float x) { return x / nb; });
+        return std::inner_product(normalized_a.begin(), normalized_a.end(), normalized_b.begin(), 0.0f);
     }
 
     // Compute top-K features based on cosine similarity
@@ -124,7 +138,7 @@ public:
             MPI_Send(path.c_str(), path.size() + 1, MPI_CHAR, rank, 0, MPI_COMM_WORLD);
             MPI_Send(feat.data(), feat.size(), MPI_FLOAT, rank, 0, MPI_COMM_WORLD);
         }
-        send_time_->Set(duration_cast<milliseconds>(high_resolution_clock::now() - start).count());
+        feat_send_time_->Set(duration_cast<milliseconds>(high_resolution_clock::now() - start).count());
         LOG_I("Sent {} features to rank {}", num_feat, rank);
     }
 
@@ -143,7 +157,7 @@ public:
             MPI_Recv(feat.data(), feat.size(), MPI_FLOAT, rank, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
             features[i] = {string(url), feat};
         }
-        receive_time_->Set(duration_cast<milliseconds>(high_resolution_clock::now() - start).count());
+        feat_receive_time_->Set(duration_cast<milliseconds>(high_resolution_clock::now() - start).count());
         LOG_I("Received {} features from rank {}", num_feat, rank);
         return features;
     }
@@ -151,6 +165,7 @@ public:
     void send_similarity(int rank, const vector<pair<string, float>> &similarities)
     {
         LOG_I("Sending similarities to rank {}", rank);
+        auto start = high_resolution_clock::now();
         int num_sim = similarities.size();
         MPI_Send(&num_sim, 1, MPI_INT, rank, 0, MPI_COMM_WORLD);
         for (const auto &[path, sim] : similarities)
@@ -158,12 +173,14 @@ public:
             MPI_Send(path.c_str(), path.size() + 1, MPI_CHAR, rank, 0, MPI_COMM_WORLD);
             MPI_Send(&sim, 1, MPI_FLOAT, rank, 0, MPI_COMM_WORLD);
         }
+        sim_send_time_->Set(duration_cast<milliseconds>(high_resolution_clock::now() - start).count());
         LOG_I("Sent {} similarities to rank {}", num_sim, rank);
     }
 
     vector<pair<string, float>> receive_similarity(int rank)
     {
         LOG_I("Receiving similarities from rank {}", rank);
+        auto start = high_resolution_clock::now();
         int num_sim;
         MPI_Recv(&num_sim, 1, MPI_INT, rank, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
         vector<pair<string, float>> similarities(num_sim);
@@ -175,6 +192,7 @@ public:
             MPI_Recv(&sim, 1, MPI_FLOAT, rank, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
             similarities[i] = {string(url), sim};
         }
+        sim_receive_time_->Set(duration_cast<milliseconds>(high_resolution_clock::now() - start).count());
         LOG_I("Received {} similarities from rank {}", num_sim, rank);
         return similarities;
     }
@@ -197,7 +215,6 @@ public:
     void similarity_retrieval(int K, int D, const string &featuresDir,
                               const string &similarityDir, int rank, int size)
     {
-        auto start = high_resolution_clock::now();
         // Validate shards
         auto shards = list_feature_shards(featuresDir);
         if (shards.empty())
@@ -265,9 +282,12 @@ public:
                           global_features[gidx].second.end(),
                           g_feat.begin());
             }
-            MPI_Bcast(g_feat.data(), D, MPI_FLOAT, 0, MPI_COMM_WORLD);
             auto start = high_resolution_clock::now();
+            MPI_Bcast(g_feat.data(), D, MPI_FLOAT, 0, MPI_COMM_WORLD);
+            broadcast_time_->Set(duration_cast<milliseconds>(high_resolution_clock::now() - start).count());
+
             // Compute local top-K features
+            start = high_resolution_clock::now();
             auto top_k = compute_top_k(local_features, g_feat, K);
             if (rank == 0)
             {
@@ -284,10 +304,13 @@ public:
                 }
                 computed_similarities_->Increment(top_k.size());
                 global_retrieval_time_->Set(duration_cast<milliseconds>(high_resolution_clock::now() - start).count());
+                int sum = 0;
                 for (const auto &[path, sim] : top_k)
                 {
                     agg.push_back(SimRec{g_path, path, sim});
+                    sum += sim;
                 }
+                avg_similarity_->Set((float)sum / top_k.size() * 100);
                 LOG_I("Rank {}: Computed {} similarities for global feature {}", rank, top_k.size(), g_path);
             }
             else
@@ -304,9 +327,8 @@ public:
         if (rank == 0)
         {
             write_similarity(agg, rank, similarityDir);
+            LOG_I("Rank {}: Wrote {} similarities to disk", rank, agg.size());
         }
-
-        total_time_->Set(duration_cast<milliseconds>(high_resolution_clock::now() - start).count());
     }
 };
 
