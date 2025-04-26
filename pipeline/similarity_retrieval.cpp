@@ -78,6 +78,7 @@ class SimilarityRetrieval
     // Prometheus metrics
     Counter *collected_features_;
     Counter *computed_similarities_;
+    Counter *failed_similarities_;
     Gauge *feat_send_time_;
     Gauge *feat_receive_time_;
     Gauge *local_retrieval_time_;
@@ -111,6 +112,7 @@ public:
                                    {"task", "similarity_retrieval"}});
         }
         std::vector<std::pair<std::string, Counter **>> counters = {
+            {"failed_similarities", &failed_similarities_},
             {"collected_features", &collected_features_},
             {"computed_similarities", &computed_similarities_}};
         for (const auto &[name, counter_ptr] : counters)
@@ -128,8 +130,12 @@ public:
     float cosine_sim(const std::vector<float> &a,
                      const std::vector<float> &b)
     {
-        if (a.size() != b.size())
-            throw std::invalid_argument("Vectors must have same length");
+        if (a.size() != b.size()) {
+            LOG_E("Vectors must be of the same size for cosine similarity.");
+            failed_similarities_->Increment();
+            return 0.0;
+        }
+            
 
         float dot = 0.0, norm_a2 = 0.0, norm_b2 = 0.0;
 #pragma omp parallel for reduction(+ : dot, norm_a2, norm_b2)

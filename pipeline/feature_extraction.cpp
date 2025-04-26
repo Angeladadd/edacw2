@@ -55,6 +55,7 @@ class FeatureExtractor
     Counter *processed_images_;
     Counter *inferenced_images_;
     Counter *loaded_images_;
+    Counter *failed_images_;
     Gauge *preprocessing_time_;
     Gauge *inference_time_;
     Gauge *write_time_;
@@ -81,6 +82,7 @@ public:
 
         std::vector<std::pair<std::string, Counter **>> counters = {
             {"loaded_images", &loaded_images_},
+            {"failed_images", &failed_images_},
             {"processed_images", &processed_images_},
             {"inferenced_images", &inferenced_images_}};
 
@@ -160,12 +162,14 @@ public:
             if (stat(path.c_str(), &buffer) != 0)
             {
                 LOG_W("Task {}: [3] File not found: {}", taskId, path);
+                failed_images_->Increment();
                 continue;
             }
             cv::Mat image = cv::imread(path);
             if (image.empty())
             {
                 LOG_W("Task {}: [3] Failed to read image from path: {}", taskId, path);
+                failed_images_->Increment();
                 continue;
             }
             image_load_time_->Set(duration_cast<milliseconds>(high_resolution_clock::now() - start).count());
