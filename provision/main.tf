@@ -131,7 +131,7 @@ resource "harvester_virtualmachine" "workervm" {
   disk {
     name       = "datadisk"
     type       = "disk"
-    size       = "200Gi"
+    size       = "100Gi"
     bus        = "virtio"
     boot_order = 2
 
