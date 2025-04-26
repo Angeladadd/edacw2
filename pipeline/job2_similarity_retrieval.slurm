@@ -4,8 +4,8 @@
 #SBATCH --ntasks-per-node=1
 #SBATCH --cpus-per-task=3
 #SBATCH --time=02:00:00
-#SBATCH --output=/beegfs/almalinux/slurm_shared_logs/sim_job-%j_task-%t_node-%N.out 
-#SBATCH --error=/beegfs/almalinux/slurm_shared_logs/sim_job-%j_task-%t_node-%N.err
+#SBATCH --output=/beegfs/almalinux/slurm_shared_logs/sim_job-%A_node-%N.out
+#SBATCH --error=/beegfs/almalinux/slurm_shared_logs/sim_job-%A_node-%N.err
 
 TOP_K=$1
 FEATURE_DIM=$2

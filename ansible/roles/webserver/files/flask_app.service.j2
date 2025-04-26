@@ -5,8 +5,9 @@ After=network.target
 [Service]
 Type=simple
 User=root
+Group=root
 WorkingDirectory={{ flask_app_dir }}
-ExecStart=/usr/bin/gunicorn --bind 0.0.0.0:{{ flask_port }} app:app
+ExecStart=/usr/local/bin/gunicorn --bind 0.0.0.0:{{ flask_port }} app:app
 Restart=on-failure
 
 [Install]
