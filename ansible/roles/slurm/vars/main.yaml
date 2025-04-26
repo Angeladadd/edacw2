@@ -1,3 +1,5 @@
 ---
 slurm_password: "admin"
 slurm_db: "slurm_acct_db"
+slurm_log_dir: "{{ beegfs_usr_dir }}/slurm_shared_logs"
+log_retention_days: 90

@@ -62,13 +62,30 @@
 
 1. Download dataset: https://www.kaggle.com/datasets/ambityga/imagenet100 by running
    ```sh
-   ansible-playbook -i hosts.ini imagenet100.yaml
+   ansible-playbook -i hosts.ini download_dataset.yaml
    ```
 
 2. Submit slurm jobs for image retrieval pipeline
    ```sh
-   ansible-playbook -i hosts.ini capacity_test.yaml
+   ansible-playbook -i hosts.ini run_pipeline.yaml
    ```
 
 3. Check result
+
+    - Simply check running status: ```squeue``` or ```sacct```
+    - Check monitoring on [grafana dashboard](https://ucabc46-grafana.comp0235.condenser.arc.ucl.ac.uk/d/cluster-resource-hostnode/cluster-resource?orgId=1&from=now-30m&to=now)
+    
+
+#### Arbitrary dataset
+
+1. Ensure to provide a link to a zip file that contains all the images
+2. Download the customized dataset with commands:
+    ```sh
+    ansible-playbook -i hosts.ini download_dataset.yaml -e "prefix=test_ data_split_shards=4 image_download_url=https://storage.googleapis.com/cgsun-edacw2-benchmark/benchmark_images_500.zip"
+    ```
+
+3. Run the pipeline with customized dataset downloaded and override other configurations:
+    ```sh
+    ansible-playbook -i hosts.ini run_pipeline.yaml -e "prefix=test_ num_augmentations=3 top_k=20 data_split_shards=4"
+    ```
 

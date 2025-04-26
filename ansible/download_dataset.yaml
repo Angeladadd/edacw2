@@ -1,0 +1,35 @@
+---
+- name: Download and process dataset
+  hosts: workernode1
+  become: yes
+
+  vars: 
+    # Default configuration for imagenet100 dataset(capacity test)
+    # to override, use the following command:
+    # ansible-playbook -i hosts.ini download_dataset.yaml -e "prefix=test_ data_split_shards=4 image_download_url=https://storage.googleapis.com/cgsun-edacw2-benchmark/benchmark_images_500.zip"
+    prefix: ""
+    data_split_shards: 16
+    image_download_url: "https://www.kaggle.com/api/v1/datasets/download/ambityga/imagenet100"
+    image_dir: "/beegfs/almalinux/{{ prefix }}images"
+    shards_dir: "/beegfs/almalinux/{{ prefix }}shards"
+  
+  tasks:
+    - name: Display configuration
+      debug:
+        msg: |
+          Image directory: {{ image_dir }}
+          Shards directory: {{ shards_dir }}
+          Image download URL: {{ image_download_url }}
+
+    - name: Download dataset
+      include_role:
+        name: image_retrieval
+        tasks_from: data_download.yaml
+
+    - name: Upload data to BeeGFS
+      include_role:
+        name: image_retrieval
+        tasks_from: data_split.yaml
+    
+    
+        

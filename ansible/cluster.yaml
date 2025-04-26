@@ -32,3 +32,8 @@
         name: slurm
         tasks_from: slurmworker.yaml
       when: inventory_hostname in groups["workers"]
+    - name: Setup Slurm shared logs
+      include_role:
+        name: slurm
+        tasks_from: logs.yaml
+      when: inventory_hostname == slurm_host

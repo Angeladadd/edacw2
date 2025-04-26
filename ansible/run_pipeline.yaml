@@ -1,0 +1,52 @@
+- name: Start jobs
+  hosts: workernode1
+  vars: 
+    # Default configuration for imagenet100 dataset(capacity test)
+    # to override, use the following command:
+    # ansible-playbook -i hosts.ini run_pipeline.yaml -e "prefix=test_ num_augmentations=3 top_k=20 data_split_shards=4"
+    prefix: ""
+    num_augmentations: 3
+    top_k: 20
+    data_split_shards: 16
+    shard_dir: "{{ beegfs_usr_dir }}/{{ prefix }}shards"
+    feature_dir: "{{ beegfs_usr_dir }}/{{ prefix }}features"
+    similarity_dir: "{{ beegfs_usr_dir }}/{{ prefix }}similarity"
+  tasks:
+    - name: Display configuration
+      debug:
+        msg: |
+          Shard directory: {{ shard_dir }}
+          Feature directory: {{ feature_dir }}
+          Similarity directory: {{ similarity_dir }}
+          Number of augmentations: {{ num_augmentations }}
+          Top K: {{ top_k }}
+    
+    - name: Create directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: '0755'
+        owner: almalinux
+        group: almalinux
+      loop:
+        - "{{ feature_dir }}"
+        - "{{ similarity_dir }}"
+
+    - name: Submit Slurm job
+      ansible.builtin.shell: |
+        sh submit.sh \
+        {{ data_split_shards }} \
+        {{ shard_dir }} \
+        {{ feature_dir }} \
+        {{ num_augmentations }} \
+        {{ top_k }} \
+        {{ similarity_dir }}
+      args:
+        chdir: /home/almalinux/pipeline/
+      register: slurm_job_output
+
+    - name: Display Slurm job output
+      debug:
+        var: slurm_job_output.stdout_lines
+      when: slurm_job_output is defined and slurm_job_output.stdout_lines is not none
+      ignore_errors: true

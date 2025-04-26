@@ -1,0 +1,21 @@
+---
+- name: Create slurm_shared_logs directory
+  ansible.builtin.file:
+    path: "{{ slurm_log_dir }}"
+    state: directory
+    owner: "almalinux"
+    group: "almalinux"
+    mode: '2775'
+  become: yes
+
+- name: Create log cleanup cron job
+  ansible.builtin.cron:
+    name: "Cleanup old Slurm logs in {{ slurm_log_dir | basename }}"
+    minute: "0"
+    hour: "1"
+    job: >-
+      /usr/bin/find {{ slurm_log_dir }} -type f -mtime +{{ log_retention_days }} -delete
+    user: "root"
+    cron_file: slurm_log_cleanup
+    state: present
+  become: yes

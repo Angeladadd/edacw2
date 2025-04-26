@@ -14,7 +14,6 @@
 - name: Generate raw image list
   ansible.builtin.shell:
     cmd: "find {{ image_dir }} \\( -iname '*.jpeg' -o -iname '*.jpg' -o -iname '*.png' \\) > {{ beegfs_usr_dir }}/all_images.tsv"
-    creates: "{{ beegfs_usr_dir }}/all_images.tsv"
 
 - name: Count lines in TSV (head node only)
   ansible.builtin.command:

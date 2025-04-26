@@ -1,0 +1,42 @@
+- name: Clean temporary download directory
+  ansible.builtin.file:
+    path: /tmp/images
+    state: absent
+
+- name: Create temporary download directory
+  ansible.builtin.file:
+    path: /tmp/images
+    state: directory
+    mode: '0755'
+
+- name: Download dataset
+  ansible.builtin.get_url:
+    url: "{{ image_download_url }}"
+    dest: /tmp/images/images.zip
+
+- name: Extract dataset
+  ansible.builtin.unarchive:
+    src: /tmp/images/images.zip
+    dest: /tmp/images
+    remote_src: yes
+    extra_opts:
+      - -o  # Overwrite existing files
+
+- name: Create target image directory
+  ansible.builtin.file:
+    path: "{{ image_dir }}"
+    state: directory
+    mode: '0755'
+    owner: almalinux
+    group: almalinux
+
+- name: Rsync all image files in one shot (flat)
+  ansible.builtin.shell: |
+    cd /tmp/images
+    find . -type f \( -iname '*.JPEG' -o -iname '*.jpeg' -o -iname '*.JPG' -o -iname '*.jpg' -o -iname '*.PNG' -o -iname '*.png' \) -print0 \
+      | rsync -av \
+          --remove-source-files \
+          --from0 \
+          --files-from=- \
+          --no-relative \
+          ./ "{{ image_dir }}/"
