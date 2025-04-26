@@ -36,7 +36,7 @@
    git clone git@github.com:Angeladadd/edacw2.git
    ```
 
-3. Run ansible scripts to install dependencies and configure environments on hosts(localhost) and workers
+3. Run ansible scripts to install dependencies and update system on hosts(localhost) and workers
     ```sh
     cd ~/edacw2/ansible
     # copy the inventory files
@@ -45,22 +45,29 @@
     ansible-playbook -i hosts.ini system.yaml
     # reboot the loginnode(this step is necessary for beegfs client config)
     sudo reboot
+    ```
 
+4. Instll other dependencies after reboot
+   ```sh
     # install all dependencies and config cluster
     cd ~/edacw2/ansible
     ansible-playbook -i hosts.ini install.yaml
+    # Configure specific env for the image retrieval pipeline
+    ansible-playbook -i hosts.ini image_retrieval_env.yaml
     ```
 
-### Image Retrieval 
+### Image Retrieval Tasks
+
+#### Capacity Test
 
 1. Download dataset: https://www.kaggle.com/datasets/ambityga/imagenet100 by running
    ```sh
    ansible-playbook -i hosts.ini imagenet100.yaml
    ```
 
-2. Install dependencies, deploy code and submit slurm jobs for image retrieval pipeline
+2. Submit slurm jobs for image retrieval pipeline
    ```sh
-   ansible-playbook -i hosts.ini image_retrieval.yaml
+   ansible-playbook -i hosts.ini capacity_test.yaml
    ```
 
 3. Check result
