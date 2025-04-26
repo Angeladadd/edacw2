@@ -37,7 +37,7 @@ def image(filename):
 def show_slurm_history():
     try:
         result = subprocess.check_output(
-            ['sacct'],
+            ['sacct', '--format=JobID,JobName%30,State,Elapsed,Start,End', '--starttime=2024-04-24'],
             text=True,
             stderr=subprocess.STDOUT,
             timeout=5
