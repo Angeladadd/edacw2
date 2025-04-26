@@ -19,9 +19,3 @@
       include_role:
         name: beegfs
         tasks_from: beegfs_client.yaml
-
-- name: Setup Neo4j(Community Edition only workable for single node)
-  hosts: workernode1
-  become: true
-  roles: 
-    - neo4j
