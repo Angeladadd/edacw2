@@ -1,0 +1,41 @@
+- name: Generate Similarity Analysis Report
+  hosts: workernode1
+  become: true
+  vars:
+    prefix: ""
+    similarity_dir: "/beegfs/almalinux/{{ prefix }}similarity"
+    result_dir: "/beegfs/almalinux/results"
+    result_path: "{{ result_dir }}/{{ prefix }}similarity.tsv"
+    baseurl: "{{ webserver_baseurl }}"
+  tasks:
+    - name: Install required packages
+      ansible.builtin.yum:
+        name:
+          - python3
+          - python3-pip
+        state: present
+    - name: Install required Python packages
+      ansible.builtin.pip:
+        name:
+          - pandas
+        state: present
+    - name: Ensure results directory exists
+      ansible.builtin.file:
+        path: "{{ result_dir }}"
+        state: directory
+        mode: '0755'
+        owner: almalinux
+        group: almalinux
+    - name: Run similarity analysis script
+      ansible.builtin.shell: |
+        python3 /home/almalinux/pipeline/tools/format_similarity_output.py \
+          {{ similarity_dir }}/similarity_0.tsv \
+          --baseurl {{ baseurl }} \
+          --result_path {{ result_path }}
+      register: similarity_analysis_output
+
+    - name: Display similarity analysis output
+      debug:
+        var: similarity_analysis_output.stdout_lines
+      when: similarity_analysis_output is defined and similarity_analysis_output.stdout_lines is not none
+      ignore_errors: true

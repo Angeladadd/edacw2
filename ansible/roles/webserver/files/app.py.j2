@@ -7,17 +7,16 @@ app = Flask(__name__)
 
 # Path configurations
 BEEGFS_BASE = '{{ beegfs_usr_dir }}'   
-REPORT_DIR = '{{ beegfs_usr_dir }}/report'
+RESULT_DIR = '{{ beegfs_usr_dir }}/results'
 
 @app.route('/')
 def hello():
     return "Hello, world!"
 
-@app.route('/images/')
-def image():
+@app.route('/images/<path:filename>')
+def image(filename):
     # Serve each image file from BeeGFS mount
     prefix = request.args.get('prefix')
-    filename = request.args.get('filename')
     if not prefix:
         prefix = ''
     if not filename:
@@ -64,112 +63,14 @@ def show_slurm_jobs():
     except Exception as e:
         return f"Error: {str(e)}", 500
 
-@app.route('/report')
-def show_report():
+@app.route('/result')
+def download_result():
     prefix = request.args.get('prefix')
-    if not prefix:
-        abort(400, description="Missing prefix parameter")
-    
-    # Sanitize prefix input
-    if '/' in prefix or '\\' in prefix:
-        abort(400, description="Invalid prefix format")
-    
-    filename = f"{prefix}_report.txt"
-    file_path = os.path.join(REPORT_DIR, filename)
-    
-    if not os.path.isfile(file_path):
-        abort(404, description="Report not found")
-    
-    return send_from_directory(
-        REPORT_DIR,
-        filename,
-        mimetype='text/plain',
-        as_attachment=False
-    )
-
-@app.route('/similarity')
-def list_similarity_files():
-    """Display similarity analysis file list"""
-    prefix = request.args.get('prefix')
-    
-    # Parameter validation
     if not prefix:
         prefix = ''
-    if any(c in prefix for c in '/\\<>:"|?*'):
-        abort(400, description="Invalid prefix format")
+    filename = f"{prefix}similarity.tsv"
+    return send_from_directory(RESULT_DIR, filename)
 
-    # Build target directory path
-    target_dir = os.path.join(BEEGFS_BASE, f"{prefix}similarity")
-    
-    # Security validation
-    if not os.path.abspath(target_dir).startswith(os.path.abspath(BEEGFS_BASE)):
-        abort(403, description="Access to this path is forbidden")
-
-    # Check directory existence
-    if not os.path.exists(target_dir):
-        abort(404, description="Directory not found")
-    if not os.path.isdir(target_dir):
-        abort(400, description="Path is not a directory")
-
-    # Get file list
-    try:
-        files = [f for f in os.listdir(target_dir) 
-                if os.path.isfile(os.path.join(target_dir, f))]
-    except PermissionError:
-        abort(403, description="Permission denied")
-
-    # Generate file listing page
-    html_template = '''
-<!DOCTYPE html>
-<html>
-<head><title>File List - {prefix}</title></head>
-<body>
-    <h2>Similarity Files for {prefix}</h2>
-    {file_list}
-</body>
-</html>
-'''.format(prefix=prefix, file_list=''.join(
-        f'<a href="/download_similarity?prefix={prefix}&filename={file}">{file}</a><br>'
-        for file in files
-    ))
-    return render_template_string(html_template, prefix=prefix, files=files)
-
-@app.route('/download_similarity')
-def download_similarity_file():
-    """Handle file downloads"""
-    prefix = request.args.get('prefix')
-    filename = request.args.get('filename')
-    
-    # Parameter validation
-    if not prefix:
-        prefix = ''
-    if not filename:
-        abort(400, description="Missing filename parameter")
-    if any(c in prefix for c in '/\\<>:"|?*') or any(c in filename for c in '/\\<>:"|?*'):
-        abort(400, description="Invalid prefix or filename format")
-    # Build full path
-    target_dir = os.path.join(BEEGFS_BASE, f"{prefix}similarity")
-    file_path = os.path.join(target_dir, filename)
-    
-    # Security validation
-    try:
-        if not os.path.abspath(target_dir).startswith(os.path.abspath(BEEGFS_BASE)):
-            abort(403)
-        
-        if not os.path.abspath(file_path).startswith(os.path.abspath(target_dir)):
-            abort(403)
-        
-        if not os.path.isfile(file_path):
-            abort(404)
-    except PermissionError:
-        abort(403, description="Permission denied")
-
-    return send_from_directory(
-        directory=target_dir,
-        path=filename,
-        as_attachment=True,
-        mimetype='application/octet-stream'
-    )
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port={{ flask_port }})
