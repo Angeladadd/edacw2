@@ -1,30 +1,29 @@
----
-- name: Clone prometheus-slurm-exporter repository
-  ansible.builtin.git:
-    repo: "https://github.com/vpenso/prometheus-slurm-exporter.git"
-    dest: "/opt/prometheus-slurm-exporter"
-    clone: yes
-    update: no
-
 - name: Build prometheus-slurm-exporter
   ansible.builtin.make:
     chdir: "/opt/prometheus-slurm-exporter"
+  register: build_result
 
-- name: Create systemd service directory
+- name: Ensure log directory exists
   ansible.builtin.file:
-    path: /etc/systemd/system
+    path: /var/log/prometheus_slurm_exporter
     state: directory
+    owner: prometheus
+    group: prometheus
     mode: '0755'
 
-- name: Deploy systemd service file
-  ansible.builtin.template:
-    src: files/prometheus-slurm-exporter.service.j2
-    dest: /etc/systemd/system/prometheus-slurm-exporter.service
-    mode: '0644'
+- name: Set binary permissions
+  ansible.builtin.file:
+    path: "/opt/prometheus-slurm-exporter/bin/prometheus-slurm-exporter"
+    mode: "0755"
+    owner: prometheus
+    group: prometheus
 
-- name: Enable and start service
-  ansible.builtin.systemd:
-    name: prometheus-slurm-exporter
-    state: started
-    enabled: yes
-    daemon_reload: yes
+- name: Run prometheus-slurm-exporter
+  ansible.builtin.shell: |
+    nohup /opt/prometheus-slurm-exporter/bin/prometheus-slurm-exporter \
+      --listen-address="0.0.0.0:1985" \
+      >> /var/log/prometheus_slurm_exporter/console.log 2>&1 &
+  register: service_start
+  changed_when: "'already' not in service_start.stdout"
+  become: yes
+  become_user: prometheus

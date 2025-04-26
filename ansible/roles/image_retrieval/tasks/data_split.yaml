@@ -1,31 +1,19 @@
-- name: Ensure destination directory exists
-  file:
-    path: "{{ beegfs_usr_dir }}"
-    state: directory
-    mode: '0755'
-
-- name: Ensure shards directory exists
-  file:
-    path: "{{ beegfs_usr_dir }}/shards"
-    state: directory
-    mode: '0755'
-
 - name: Clean shards directory before splitting
   ansible.builtin.file:
-    path: "{{ beegfs_usr_dir }}/shards"
+    path: "{{ shards_dir }}"
     state: absent
   run_once: true
 
 - name: Recreate shards directory
   ansible.builtin.file:
-    path: "{{ beegfs_usr_dir }}/shards"
+    path: "{{ shards_dir }}"
     state: directory
     mode: '0755'
   run_once: true
 
 - name: Generate raw image list
   ansible.builtin.shell:
-    cmd: "find {{ beegfs_usr_dir }}/images -name '*.JPEG' > {{ beegfs_usr_dir }}/all_images.tsv"
+    cmd: "find {{ image_dir }} \\( -iname '*.jpeg' -o -iname '*.jpg' -o -iname '*.png' \\) > {{ beegfs_usr_dir }}/all_images.tsv"
     creates: "{{ beegfs_usr_dir }}/all_images.tsv"
 
 - name: Count lines in TSV (head node only)
@@ -62,8 +50,8 @@
   ansible.builtin.shell: |
     split -d --suffix-length=4 --numeric-suffixes=0 -l {{ per_shard_lines }} \
       {{ beegfs_usr_dir }}/all_images.tsv \
-      {{ beegfs_usr_dir }}/shards/chunk_
-    touch {{ beegfs_usr_dir }}/shards/.split_{{ total_lines }}_{{ per_shard_lines }}.done
+      {{ shards_dir }}/chunk_
+    touch {{ shards_dir }}/.split_{{ total_lines }}_{{ per_shard_lines }}.done
   args:
-    creates: "{{ beegfs_usr_dir }}/shards/.split_{{ total_lines }}_{{ per_shard_lines }}.done"
+    creates: "{{ shards_dir }}/.split_{{ total_lines }}_{{ per_shard_lines }}.done"
   run_once: true

@@ -46,3 +46,6 @@
       include_role:
         name: image_retrieval
         tasks_from: data_split.yaml
+      vars:
+        shards_dir: "{{ beegfs_usr_dir }}/shards"
+        image_dir: "{{ beegfs_usr_dir }}/images"

@@ -1,0 +1,41 @@
+- name: Download benchmark data
+  block:
+    - name: Create directory for dataset
+      ansible.builtin.file:
+        path: /tmp/benchmark
+        state: directory
+        mode: '0755'
+  
+    - name: Download dataset
+      ansible.builtin.get_url:
+        url: https://storage.googleapis.com/cgsun-edacw2-benchmark/benchmark_images.zip
+        dest: /tmp/benchmark/benchmark_images.zip
+
+    - name: Extract dataset
+      ansible.builtin.unarchive:
+        src: /tmp/benchmark/benchmark_images.zip
+        dest: /tmp/benchmark
+        remote_src: yes
+        extra_opts:
+          - -o
+
+    - name: Create target image directory
+      ansible.builtin.file:
+        path: "{{ beegfs_usr_dir }}/benchmark_images"
+        state: directory
+        mode: '0755'
+        owner: almalinux
+        group: almalinux
+    
+    - name: Ensure benchmark images directory exists
+      ansible.builtin.file:
+        path: "{{ beegfs_usr_dir }}/benchmark_images"
+        state: directory
+        mode: '0755'
+
+    - name: Move images to target directory
+      copy:
+        src: /tmp/benchmark/benchmark_images/
+        dest: "{{ beegfs_usr_dir }}/benchmark_images/"
+        remote_src: yes
+        mode: '0755'
