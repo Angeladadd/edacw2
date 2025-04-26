@@ -4,7 +4,7 @@
     shard_dir: "{{ beegfs_usr_dir }}/shards"
     feature_dir: "{{ beegfs_usr_dir }}/features"
     num_augmentations: 3
-    top_k: 3
+    top_k: 20
     similarity_dir: "{{ beegfs_usr_dir }}/similarity"
   tasks:
     - name: Submit Slurm job
