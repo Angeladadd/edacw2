@@ -1,3 +1,10 @@
+- name: Clone prometheus-slurm-exporter repository
+  ansible.builtin.git:
+    repo: "https://github.com/vpenso/prometheus-slurm-exporter.git"
+    dest: "/opt/prometheus-slurm-exporter"
+    clone: yes
+    update: no
+
 - name: Build prometheus-slurm-exporter
   ansible.builtin.make:
     chdir: "/opt/prometheus-slurm-exporter"
