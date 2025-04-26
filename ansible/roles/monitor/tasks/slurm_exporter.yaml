@@ -8,6 +8,7 @@
 - name: Build prometheus-slurm-exporter
   ansible.builtin.make:
     chdir: "/opt/prometheus-slurm-exporter"
+    target: "build"
   register: build_result
 
 - name: Ensure log directory exists
