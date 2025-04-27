@@ -359,7 +359,7 @@ public:
             MPI_Abort(MPI_COMM_WORLD, 1);
         }
 
-        // 1. Load local features and calculate norms
+        // 1. Load local features
         vector<FeaturePair> local_features;
 #pragma omp parallel for
         for (auto &shard : local_shards)
@@ -373,7 +373,7 @@ public:
 #pragma omp critical
             {
                 local_features.insert(local_features.end(), features.begin(), features.end());
-                collected_features_->Increment(features.size()); // 假设Increment是线程安全的
+                collected_features_->Increment(features.size());
             }
             LOG_I("Rank {}: Loaded {} features from shard {}", rank, features.size(), shards[shard]);
         }
