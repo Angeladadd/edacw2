@@ -4,9 +4,9 @@
     # Default configuration for imagenet100 dataset(capacity test)
     # to override, use the following command:
     # ansible-playbook -i hosts.ini run_pipeline.yaml -e "prefix=test_ num_augmentations=3 top_k=20 data_split_shards=4"
-    prefix: ""
+    prefix: "test_"
     num_augmentations: 3
-    top_k: 20
+    top_k: 10
     data_split_shards: 32
     shard_dir: "{{ beegfs_usr_dir }}/{{ prefix }}shards"
     feature_dir: "{{ beegfs_usr_dir }}/{{ prefix }}features"
