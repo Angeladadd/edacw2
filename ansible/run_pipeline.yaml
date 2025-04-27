@@ -7,7 +7,7 @@
     prefix: ""
     num_augmentations: 3
     top_k: 20
-    data_split_shards: 16
+    data_split_shards: 32
     shard_dir: "{{ beegfs_usr_dir }}/{{ prefix }}shards"
     feature_dir: "{{ beegfs_usr_dir }}/{{ prefix }}features"
     similarity_dir: "{{ beegfs_usr_dir }}/{{ prefix }}similarity"
