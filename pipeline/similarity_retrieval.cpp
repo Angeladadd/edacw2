@@ -12,6 +12,7 @@
 #include <chrono>
 #include <numeric>
 #include <functional>
+#include <unistd.h>
 
 #include <prometheus/exposer.h>
 #include <prometheus/registry.h>
@@ -522,5 +523,10 @@ int main(int argc, char **argv)
     service.similarity_retrieval(K, D, featuresDir, similarityDir, rank, size);
 
     MPI_Finalize();
+
+    LOG_I("Rank {}: Finished similarity retrieval job.", rank);
+
+    // AD HOC FIX: Wait for a while to allow metrics to be exposed
+    sleep(15);
     return 0;
 }

@@ -8,7 +8,7 @@
     # to override, use the following command:
     # ansible-playbook -i hosts.ini download_dataset.yaml -e "prefix=test_ data_split_shards=4 image_download_url=https://storage.googleapis.com/cgsun-edacw2-benchmark/benchmark_images_500.zip"
     prefix: ""
-    data_split_shards: 16
+    data_split_shards: 32
     image_download_url: "https://www.kaggle.com/api/v1/datasets/download/ambityga/imagenet100"
     image_dir: "/beegfs/almalinux/{{ prefix }}images"
     shards_dir: "/beegfs/almalinux/{{ prefix }}shards"
