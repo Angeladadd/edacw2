@@ -1,4 +1,4 @@
 slurm_host: workernode1
 beegfs_host: workernode1
 beegfs_usr_dir: "/home/almalinux/beegfs🐝"
-webserver_baseurl: "https://ucabc46-eda2-web.comp0235.condenser.arc.ucl.ac.uk"
+webserver_baseurl: "https://{{ webserver_hostname }}.comp0235.condenser.arc.ucl.ac.uk"

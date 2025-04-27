@@ -39,6 +39,7 @@ def main():
     inventory_content = "[all:vars]\n"
     inventory_content += f"prometheus_hostname={username}-prometheus\n"
     inventory_content += f"grafana_hostname={username}-grafana\n"
+    inventory_content += f"webserver_hostname={username}-web\n"
     inventory_content += f"namespace={namespace}\n\n"
     
     inventory_content += "[login]\n"

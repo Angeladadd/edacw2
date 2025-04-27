@@ -1,4 +1,3 @@
-1. benchmarking + pipeline analysis result
-5. sync data from beegfs to neo4j
-6. neo4j viz
-8. download result
+1. benchmarking
+2. update dashboard
+3. report
