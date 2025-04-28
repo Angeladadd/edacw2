@@ -84,6 +84,8 @@
 
 #### Arbitrary dataset
 
+We use ```prefix_``` to identify different datasets: they will be downloaded in different path on BeeGFS.
+
 1. Ensure to provide a link to a zip file that contains all the images
 2. Download the customized dataset with commands:
     ```sh
