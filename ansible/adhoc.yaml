@@ -1,9 +1,0 @@
-- name: Adhoc fix
-  hosts: workernode1
-  become: true
-  become_user: root
-  tasks:
-    - name: Setup Slurm shared logs
-      include_role:
-        name: slurm
-        tasks_from: logs.yaml
