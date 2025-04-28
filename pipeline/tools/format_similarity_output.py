@@ -10,9 +10,9 @@ def parse_arguments():
                         help="Base URL for image files (default: %(default)s)")
     parser.add_argument("--result_path", type=str, default="/beegfs/almalinux/results/similarity_result.tsv",
                       help="Directory to save result files (default: %(default)s)")
-    parser.add_argument("--thresholds", nargs='+', type=float, default=[0.3, 0.5, 0.7, 0.9],
+    parser.add_argument("--thresholds", nargs='+', type=float, default=[0.3, 0.9],
                       help="List of thresholds for analysis (default: %(default)s)")
-    parser.add_argument("--top_n", type=int, default=10,
+    parser.add_argument("--top_n", type=int, default=1,
                       help="Number of top hotspot images to display (default: %(default)s)")
     return parser.parse_args()
 
