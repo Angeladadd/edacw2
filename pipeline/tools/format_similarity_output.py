@@ -99,7 +99,7 @@ def main():
 
     print("\n=== Analysis completed successfully! ===")
     link = f"{args.baseurl}/result?prefix={prefix}" if prefix else f"{args.baseurl}/result"
-    print(f"Sililarity analysis results can be downloaded at: {link}")
+    print(f"Similarity analysis results can be downloaded at: {link}")
 
 if __name__ == "__main__":
     main()
