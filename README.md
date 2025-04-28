@@ -2,7 +2,7 @@
 
 ## Environment setup
 
-### Provision machines
+### Provision machines(Skip this step on the prepared cluster)
 
 1. Create a common SSH key for the whole coursework
     ```sh
@@ -34,20 +34,22 @@
 2.  Clone git repo
    ```sh
    git clone git@github.com:Angeladadd/edacw2.git
+    cd ~/edacw2/ansible
+   ```
+3. Optional: copy the inventory file (SKIP this step on the prepared cluster)
+   ```sh
+   cp ~/hosts.ini .
    ```
 
-3. Run ansible scripts to install dependencies and update system on hosts(localhost) and workers
+4. Run ansible scripts to install dependencies and update system on hosts(localhost) and workers
     ```sh
-    cd ~/edacw2/ansible
-    # copy the inventory files
-    cp ~/hosts.ini .
     # update kernel and system configuration
     ansible-playbook -i hosts.ini system.yaml
     # reboot the loginnode(this step is necessary for beegfs client config)
     sudo reboot
     ```
 
-4. Instll other dependencies after reboot
+5. Install other dependencies after reboot
    ```sh
     # install all dependencies and config cluster
     cd ~/edacw2/ansible
