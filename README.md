@@ -77,7 +77,7 @@
 3. Check result
 
     - Simply check running status: ```squeue``` or ```sacct``` or check on grafana or [exposed webserver](https://ucabc46-web.comp0235.condenser.arc.ucl.ac.uk/slurm_job)
-    - Check monitoring on [grafana dashboard](https://ucabc46-grafana.comp0235.condenser.arc.ucl.ac.uk/d/cluster-resource-hostnode-monitoring/cluster-resource?orgId=1)
+    - Check monitoring on [grafana dashboard](https://ucabc46-grafana.comp0235.condenser.arc.ucl.ac.uk/d/cluster-resource-hostnode-monitoring/cluster-resource?orgId=1)(Note: username and password are all "admin", default time period is the capacity test execution time)
     - Check slurm job history on [exposed webserver](https://ucabc46-web.comp0235.condenser.arc.ucl.ac.uk/slurm_history)
     - Expose the result with quality analysis by running
       ```sh
