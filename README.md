@@ -72,8 +72,14 @@
 
 3. Check result
 
-    - Simply check running status: ```squeue``` or ```sacct```
-    - Check monitoring on [grafana dashboard](https://ucabc46-grafana.comp0235.condenser.arc.ucl.ac.uk/d/cluster-resource-hostnode/cluster-resource?orgId=1&from=now-30m&to=now)
+    - Simply check running status: ```squeue``` or ```sacct``` or check on grafana or [exposed webserver](https://ucabc46-web.comp0235.condenser.arc.ucl.ac.uk/slurm_job)
+    - Check monitoring on [grafana dashboard]([https://ucabc46-grafana.comp0235.condenser.arc.ucl.ac.uk/d/cluster-resource-hostnode/cluster-resource?orgId=1&from=now-30m&to=now](https://ucabc46-grafana.comp0235.condenser.arc.ucl.ac.uk/d/cluster-resource-hostnode-monitoring/cluster-resource?orgId=1))
+    - Check slurm job history on [exposed webserver](https://ucabc46-web.comp0235.condenser.arc.ucl.ac.uk/slurm_history)
+    - Expose the result with quality analysis by running
+      ```sh
+      ansible-playbook -i hosts.ini format_result.yaml
+      ```
+   - Get the URL the result from the output of the format_result job and download it by opening in a browser or ```wget``` or ```curl```. Capacity test results are accessible via [https://ucabc46-web.comp0235.condenser.arc.ucl.ac.uk/result](https://ucabc46-web.comp0235.condenser.arc.ucl.ac.uk/result).
     
 
 #### Arbitrary dataset
@@ -88,4 +94,8 @@
     ```sh
     ansible-playbook -i hosts.ini run_pipeline.yaml -e "prefix=test_ num_augmentations=3 top_k=20 data_split_shards=4"
     ```
+4. Get and expose results
+   ```sh
+   ansible-playbook -i hosts.ini format_result.yaml -e "prefix=test_"
+   ```
 
