@@ -56,6 +56,8 @@
     ansible-playbook -i hosts.ini install.yaml
     # Configure specific env for the image retrieval pipeline
     ansible-playbook -i hosts.ini image_retrieval_env.yaml
+    # Start the webserver that exposes results
+    ansible-playbook -i hosts.ini webserver.yaml
     ```
 
 ### Image Retrieval Tasks
