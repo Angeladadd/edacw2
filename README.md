@@ -66,7 +66,7 @@
     ansible-playbook -i hosts.ini webserver.yaml
     ```
 
-### Image Retrieval Tasks
+## Image Retrieval Tasks
 
 #### Capacity Test(It will take 33 hrs to run)
 
