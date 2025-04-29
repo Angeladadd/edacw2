@@ -15,12 +15,18 @@
 2. Add the public key to Rancher
 3. Add the public key to GitHub
 4. Edit the ```variables.tf``` to use this key
-5. Provision the machines
+   ```sh
+    variable keyname {
+      type = string
+      default = "ucabc46-edacw2" # update this key to the keyname on Rancher
+    }
+   ```
+6. Provision the machines
     ```sh
     terraform init
     terraform apply
     ```
-6. Sync the host ips, variables and common key to the host machine. (Note: this step is necessary to generate the hosts.ini and ensure the ssh connection between the cluster nodes. If you skip this step, please manually generate the hosts.ini and ensure ssh connections can be setup from loginnode to workernodes)
+7. Sync the host ips, variables and common key to the host machine. (Note: this step is necessary to generate the hosts.ini and ensure the ssh connection between the cluster nodes. If you skip this step, please manually generate the hosts.ini and ensure ssh connections can be setup from loginnode to workernodes)
     ```sh
     sh sync_keys.sh
     ```
