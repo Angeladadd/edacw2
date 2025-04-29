@@ -2,7 +2,7 @@
 
 ## Environment setup(Skip these steps on the prepared cluster)
 
-### Provision machines
+### Provision machines(On local laptop/machines outside the cluster just to create the machines)
 
 1. Create a common SSH key for the whole coursework
     ```sh
@@ -20,7 +20,7 @@
     terraform init
     terraform apply
     ```
-6. Sync the host ips and common key to the host machine
+6. Sync the host ips, variables and common key to the host machine. (Note: this step is necessary to generate the hosts.ini and ensure the ssh connection between the cluster nodes. If you skip this step, please manually generate the hosts.ini)
     ```sh
     sh sync_keys.sh
     ```
