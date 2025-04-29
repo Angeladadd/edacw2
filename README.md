@@ -1,8 +1,8 @@
 # edacw2
 
-## Environment setup
+## Environment setup(Skip these steps on the prepared cluster)
 
-### Provision machines(Skip this step on the prepared cluster)
+### Provision machines
 
 1. Create a common SSH key for the whole coursework
     ```sh
@@ -62,7 +62,7 @@
 
 ### Image Retrieval Tasks
 
-#### Capacity Test
+#### Capacity Test(It will take 33 hrs to run)
 
 1. Download dataset: https://www.kaggle.com/datasets/ambityga/imagenet100 by running
    ```sh
