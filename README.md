@@ -21,6 +21,7 @@
       default = "ucabc46-edacw2" # update this key to the keyname on Rancher
     }
    ```
+5. Edit the username, network, and namespace in ```variables.tf```
 6. Provision the machines
     ```sh
     terraform init
