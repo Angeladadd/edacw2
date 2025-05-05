@@ -38,6 +38,10 @@
 8. Sync the host ips, variables and common key to the host machine. (Note: this step is necessary to generate the hosts.ini and ensure the ssh connection between the cluster nodes. If you skip this step, please manually generate the hosts.ini and ensure ssh connections can be setup from loginnode to workernodes)
     ```sh
     sh sync_keys.sh
+    # if you use a customised key path(rather than /home/almalinux/.ssh/edacw2)
+    # please run
+    # sh sync_keys.sh <your private key path>
+    # for example: sh sync_keys.sh ~/.ssh/edacw2
     ```
 
 ### Configure environments
