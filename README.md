@@ -20,6 +20,10 @@
       type = string
       default = "ucabc46-edacw2" # update this key to the keyname on Rancher
     }
+    variable devkeyname {
+      type = string
+      default = "ucabc46-edacw2" # please update this key to the same as the keyname (This was for remote connection from vscode, I forgot to delete it)
+    }
    ```
 5. Edit the username, network, and namespace in ```variables.tf```
 6. Provision the machines
