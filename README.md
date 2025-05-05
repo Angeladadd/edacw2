@@ -14,7 +14,11 @@
 
 2. Add the public key to Rancher
 3. Add the public key to GitHub
-4. Edit the ```variables.tf``` to use this key
+4. Edit the ```variables.tf``` under the ```provision``` folder to use this key
+   ```sh
+   cd provision
+   ```
+   
    ```sh
     variable keyname {
       type = string
@@ -25,13 +29,13 @@
       default = "ucabc46-edacw2" # please update this key to the same as the keyname (This was for remote connection from vscode, I forgot to delete it)
     }
    ```
-5. Edit the username, network, and namespace in ```variables.tf```
-6. Provision the machines
+6. Edit the username, network, and namespace in ```variables.tf```
+7. Provision the machines
     ```sh
     terraform init
     terraform apply
     ```
-7. Sync the host ips, variables and common key to the host machine. (Note: this step is necessary to generate the hosts.ini and ensure the ssh connection between the cluster nodes. If you skip this step, please manually generate the hosts.ini and ensure ssh connections can be setup from loginnode to workernodes)
+8. Sync the host ips, variables and common key to the host machine. (Note: this step is necessary to generate the hosts.ini and ensure the ssh connection between the cluster nodes. If you skip this step, please manually generate the hosts.ini and ensure ssh connections can be setup from loginnode to workernodes)
     ```sh
     sh sync_keys.sh
     ```
