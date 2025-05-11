@@ -14,9 +14,10 @@
 
 2. Add the public key to Rancher
 3. Add the public key to GitHub
-4. Edit the ```variables.tf``` under the ```provision``` folder to use this key
+4. Clone git repo and Edit the ```variables.tf``` under the ```provision``` folder to use this key
    ```sh
-   cd provision
+   git clone git@github.com:Angeladadd/edacw2.git
+   cd edacw2/provision
    ```
    
    ```sh
