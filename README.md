@@ -71,6 +71,7 @@
 
 5. Install other dependencies after reboot
    ```sh
+   ssh <loginnode ip>
     # install all dependencies and config cluster
     cd ~/edacw2/ansible
     ansible-playbook -i hosts.ini install.yaml
