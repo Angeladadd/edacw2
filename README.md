@@ -98,7 +98,7 @@
 3. Check result
 
     - Simply check running status: ```squeue``` or ```sacct``` or check on grafana or [exposed webserver](https://ucabc46-web.comp0235.condenser.arc.ucl.ac.uk/slurm_job)
-    - Check monitoring on [grafana dashboard](https://ucabc46-grafana.comp0235.condenser.arc.ucl.ac.uk/d/cluster-resource-hostnode-monitoring/cluster-resource?orgId=1)(Note: username and password are all "admin", default time period is the capacity test execution time)
+    - Check monitoring on [grafana dashboard]([https://ucabc46-grafana.comp0235.condenser.arc.ucl.ac.uk/d/cluster-resource-hostnode-monitoring/cluster-resource?orgId=1](https://ucabc46-grafana.comp0235.condenser.arc.ucl.ac.uk/d/cluster-resource-hostnode-monitoring/cluster-resource?orgId=1&from=now-6h&to=now)(Note: username and password are all "admin")
     - Check slurm job history on [exposed webserver](https://ucabc46-web.comp0235.condenser.arc.ucl.ac.uk/slurm_history)
     - Expose the result with quality analysis by running
       ```sh
@@ -125,4 +125,5 @@ We use ```prefix_``` to identify different datasets: they will be downloaded in 
    ```sh
    ansible-playbook -i hosts.ini format_result.yaml -e "prefix=test_"
    ```
+5. Check result: Same as Capacity Test
 
